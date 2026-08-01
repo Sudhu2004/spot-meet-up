@@ -1,0 +1,11 @@
+[
+  {"id":"mall_001","name":"Phoenix Marketcity","area":"Whitefield","activityType":"HANGOUT","latitude":12.9949,"longitude":77.6970,"description":"Large mall with shopping, dining and entertainment"},
+  {"id":"mall_002","name":"UB City Mall","area":"UB City","activityType":"HANGOUT","latitude":12.9716,"longitude":77.5963,"description":"Premium luxury mall in central Bangalore"},
+  {"id":"mall_003","name":"Orion Mall","area":"Rajajinagar","activityType":"HANGOUT","latitude":13.0110,"longitude":77.5541,"description":"Huge mall with multiplex, food court and shops"},
+  {"id":"mall_004","name":"Forum Mall","area":"Koramangala","activityType":"HANGOUT","latitude":12.9343,"longitude":77.6269,"description":"One of the earliest malls in Bangalore"},
+  {"id":"mall_005","name":"Garuda Mall","area":"Magrath Road","activityType":"HANGOUT","latitude":12.9720,"longitude":77.6048,"description":"Central Bangalore mall, great food court"},
+  {"id":"mall_006","name":"Royal Meenakshi Mall","area":"Bannerghatta Road","activityType":"HANGOUT","latitude":12.8791,"longitude":77.5928,"description":"South Bangalore shopping and entertainment hub"},
+  {"id":"mall_007","name":"Nexus Shantiniketan","area":"Whitefield","activityType":"HANGOUT","latitude":12.9766,"longitude":77.7463,"description":"Mall in Whitefield with cinemas and restaurants"},
+  {"id":"mall_008","name":"Indiranagar 100 Feet Road","area":"Indiranagar","activityType":"HANGOUT","latitude":12.9793,"longitude":77.6410,"description":"Happening street with boutiques, cafes and bars"},
+  {"id":"mall_009","name":"Commercial Street","area":"Shivajinagar","activityType":"HANGOUT","latitude":12.9823,"longitude":77.6066,"description":"Iconic shopping street for clothes and accessories"}
+]

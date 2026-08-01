@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+
+<th:block th:fragment="analytics">
+  <div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3">
+      <span class="fw-semibold fs-5"><i class="bi bi-bar-chart me-1 text-primary"></i>Live Analytics</span>
+      <span class="float-end text-muted small">
+        <span th:text="${analytics.completedParticipants}"></span>/<span th:text="${analytics.totalParticipants}"></span> complete
+      </span>
+    </div>
+    <div class="card-body">
+      <div class="row g-4">
+
+        <!-- Activity Distribution -->
+        <div class="col-md-6" th:if="${!analytics.activityDistribution.empty}">
+          <h6 class="text-muted fw-semibold mb-3">Activity Distribution</h6>
+          <div th:each="entry : ${analytics.activityDistribution}" class="mb-2">
+            <div class="d-flex justify-content-between mb-1">
+              <small th:text="${entry.key}"></small>
+              <small class="text-muted" th:text="${entry.value + ' votes'}"></small>
+            </div>
+            <div class="progress" style="height:10px">
+              <div class="progress-bar bg-primary" role="progressbar"
+                   th:style="${'width:' + (analytics.activityDistribution.values().stream().mapToInt(Integer::intValue).sum() > 0 ? entry.value * 100 / analytics.activityDistribution.values().stream().mapToInt(Integer::intValue).sum() : 0) + '%'}"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Area Popularity -->
+        <div class="col-md-6" th:if="${!analytics.areaPopularity.empty}">
+          <h6 class="text-muted fw-semibold mb-3">Area / Place Popularity</h6>
+          <div th:each="entry, stat : ${analytics.areaPopularity}" th:if="${stat.index < 6}" class="mb-2">
+            <div class="d-flex justify-content-between mb-1">
+              <small th:text="${entry.key}"></small>
+              <small class="text-muted" th:text="${entry.value}"></small>
+            </div>
+            <div class="progress" style="height:6px">
+              <div class="progress-bar bg-info" role="progressbar"
+                   th:style="${'width:' + (analytics.areaPopularity.values().iterator().next() > 0 ? entry.value * 100 / analytics.areaPopularity.values().iterator().next() : 0) + '%'}"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Availability Heatmap -->
+        <div class="col-12" th:if="${!analytics.availabilityHeatmap.empty}">
+          <h6 class="text-muted fw-semibold mb-3">Availability Heatmap</h6>
+          <div class="table-responsive">
+            <table class="table table-sm table-bordered text-center small">
+              <thead>
+                <tr>
+                  <th class="text-muted">Time</th>
+                  <th th:each="dayEntry : ${analytics.availabilityHeatmap.values().iterator().next()}"
+                      th:text="${dayEntry.key}"></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr th:each="hourEntry : ${analytics.availabilityHeatmap}">
+                  <td class="text-muted fw-semibold" th:text="${hourEntry.key}"></td>
+                  <td th:each="dayEntry : ${hourEntry.value}"
+                      th:classappend="${dayEntry.value > 0} ? (${dayEntry.value >= analytics.totalParticipants * 0.7} ? 'bg-success text-white' : 'bg-warning-subtle') : ''"
+                      th:text="${dayEntry.value > 0 ? dayEntry.value : '-'}"></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Empty state -->
+        <div class="col-12 text-center py-3 text-muted"
+             th:if="${analytics.activityDistribution.empty and analytics.areaPopularity.empty}">
+          <i class="bi bi-inbox display-5 d-block mb-2"></i>
+          Analytics will appear once participants submit preferences
+        </div>
+      </div>
+    </div>
+  </div>
+</th:block>
+
+</body>
+</html>

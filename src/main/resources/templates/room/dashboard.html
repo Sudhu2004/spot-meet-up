@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title th:text="${room.name} + ' | SpotMeetup'">Dashboard</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"/>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css"/>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body class="bg-light">
+
+<nav class="navbar navbar-dark bg-primary shadow-sm">
+  <div class="container">
+    <a class="navbar-brand fw-bold" th:href="@{/}"><i class="bi bi-geo-alt-fill me-1"></i>SpotMeetup</a>
+    <div class="d-flex align-items-center gap-2">
+      <span class="badge bg-light text-primary fw-bold" th:text="${room.roomCode}"
+            style="font-family:monospace;letter-spacing:2px;font-size:1rem"></span>
+    </div>
+  </div>
+</nav>
+
+<!-- Flash -->
+<div class="container mt-3" th:if="${success != null or error != null}">
+  <div th:if="${success}" class="alert alert-success alert-dismissible fade show">
+    <i class="bi bi-check-circle me-2"></i><span th:text="${success}"></span>
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+  </div>
+  <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
+    <i class="bi bi-exclamation-triangle me-2"></i><span th:text="${error}"></span>
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+  </div>
+</div>
+
+<div class="container py-4">
+
+  <!-- Room header -->
+  <div class="row align-items-center mb-4">
+    <div class="col">
+      <h2 class="fw-bold mb-1" th:text="${room.name}"></h2>
+      <p class="text-muted mb-0" th:text="${room.description}"></p>
+    </div>
+    <div class="col-auto d-flex gap-2">
+      <!-- Status badge -->
+      <span th:if="${room.collecting}" class="badge bg-success fs-6 px-3 py-2">
+        <i class="bi bi-record-circle me-1"></i>Collecting
+      </span>
+      <span th:if="${room.voting}" class="badge bg-warning text-dark fs-6 px-3 py-2">
+        <i class="bi bi-ballot me-1"></i>Voting
+      </span>
+      <span th:if="${room.archived}" class="badge bg-secondary fs-6 px-3 py-2">
+        <i class="bi bi-archive me-1"></i>Archived
+      </span>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Left: Recommendations + Analytics (HTMX live) -->
+    <div class="col-lg-8">
+
+      <!-- Recommendations panel -->
+      <div id="recommendations-panel"
+           hx-get="th:attr='hx-get=|/rooms/${room.roomCode}/fragments/recommendations|'"
+           th:attr="hx-get=@{'/rooms/' + ${room.roomCode} + '/fragments/recommendations'}"
+           hx-trigger="load, every 5s"
+           hx-swap="innerHTML">
+        <div class="card border-0 shadow-sm">
+          <div class="card-body text-center py-5 text-muted">
+            <div class="spinner-border spinner-border-sm me-2"></div>Loading recommendations…
+          </div>
+        </div>
+      </div>
+
+      <!-- Analytics panel -->
+      <div class="mt-4"
+           id="analytics-panel"
+           th:attr="hx-get=@{'/rooms/' + ${room.roomCode} + '/fragments/analytics'}"
+           hx-trigger="load, every 10s"
+           hx-swap="innerHTML">
+        <div class="card border-0 shadow-sm">
+          <div class="card-body text-center py-4 text-muted">
+            <div class="spinner-border spinner-border-sm me-2"></div>Loading analytics…
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Participants + Actions -->
+    <div class="col-lg-4">
+
+      <!-- Participants -->
+      <div class="card border-0 shadow-sm mb-3">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+          <span class="fw-semibold"><i class="bi bi-people me-1"></i>Participants</span>
+          <span class="badge bg-primary rounded-pill" th:text="${participants.size()}"></span>
+        </div>
+        <ul class="list-group list-group-flush">
+          <li th:each="p : ${participants}"
+              class="list-group-item d-flex justify-content-between align-items-center">
+            <span th:text="${p.name}"></span>
+            <div>
+              <span th:if="${p.stepCompleted >= 4}" class="badge bg-success-subtle text-success border border-success-subtle rounded-pill">Done</span>
+              <span th:if="${p.stepCompleted < 4 and p.stepCompleted > 0}"
+                    class="badge bg-warning-subtle text-warning border border-warning-subtle rounded-pill"
+                    th:text="'Step ' + ${p.stepCompleted} + '/4'"></span>
+              <span th:if="${p.stepCompleted == 0}" class="badge bg-secondary-subtle text-secondary rounded-pill">Joined</span>
+            </div>
+          </li>
+          <li th:if="${participants.empty}" class="list-group-item text-muted text-center py-3">
+            No participants yet
+          </li>
+        </ul>
+      </div>
+
+      <!-- Share -->
+      <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body p-3">
+          <p class="fw-semibold mb-2"><i class="bi bi-share me-1"></i>Invite Link</p>
+          <div class="input-group input-group-sm">
+            <input type="text" class="form-control" id="inviteUrl" readonly
+                   th:value="@{'/rooms/' + ${room.roomCode} + '/join'}"
+                   x-data x-init="$el.value = window.location.origin + $el.value"/>
+            <button class="btn btn-outline-secondary" onclick="copyText(document.getElementById('inviteUrl').value)">
+              <i class="bi bi-clipboard"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Organizer actions -->
+      <div th:if="${isOrganizer and room.collecting}" class="card border-0 shadow-sm border-warning">
+        <div class="card-body p-3">
+          <p class="fw-semibold mb-1"><i class="bi bi-shield-check me-1 text-warning"></i>Organiser Actions</p>
+          <p class="small text-muted mb-3">Once everyone has submitted, close preferences and open voting.</p>
+          <form th:action="@{'/rooms/' + ${room.roomCode} + '/finalize'}" method="post">
+            <button type="submit" class="btn btn-warning w-100 fw-semibold"
+                    onclick="return confirm('Finalize preferences? Participants won\\'t be able to edit after this.')">
+              <i class="bi bi-lock me-2"></i>Finalize &amp; Open Voting
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Vote link if voting open -->
+      <div th:if="${room.voting}" class="card border-0 shadow-sm border-success">
+        <div class="card-body p-3 text-center">
+          <p class="fw-semibold mb-2"><i class="bi bi-ballot text-success me-1"></i>Voting is open!</p>
+          <a th:href="@{'/rooms/' + ${room.roomCode} + '/vote'}" class="btn btn-success w-100">
+            <i class="bi bi-hand-thumbs-up me-2"></i>Vote Now
+          </a>
+        </div>
+      </div>
+
+      <!-- Join CTA if participant hasn't joined -->
+      <div th:if="${!hasParticipantToken and room.collecting}" class="card border-0 shadow-sm mt-3">
+        <div class="card-body p-3 text-center">
+          <a th:href="@{'/rooms/' + ${room.roomCode} + '/join'}" class="btn btn-outline-primary w-100">
+            <i class="bi bi-person-plus me-2"></i>Join this Room
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://unpkg.com/htmx.org@2.0.2"></script>
+<script defer src="https://unpkg.com/alpinejs@3.14.1/dist/cdn.min.js"></script>
+<script>
+function copyText(text) {
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = event.target.closest('button');
+    const icon = btn.querySelector('i');
+    icon.className = 'bi bi-check text-success';
+    setTimeout(() => icon.className = 'bi bi-clipboard', 2000);
+  });
+}
+</script>
+</body>
+</html>

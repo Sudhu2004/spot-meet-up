@@ -1,0 +1,17 @@
+[
+  {"id":"rest_001","name":"Empire Restaurant","area":"Koramangala","activityType":"FOOD","latitude":12.9352,"longitude":77.6245,"description":"Iconic Bangalore restaurant known for biryani and kebabs"},
+  {"id":"rest_002","name":"Toit Taproom","area":"Indiranagar","activityType":"FOOD","latitude":12.9784,"longitude":77.6408,"description":"Popular craft brewery and restaurant"},
+  {"id":"rest_003","name":"Meghana Foods","area":"Koramangala","activityType":"FOOD","latitude":12.9347,"longitude":77.6241,"description":"Famous for their biryani and Andhra cuisine"},
+  {"id":"rest_004","name":"CTR (Central Tiffin Room)","area":"Malleshwaram","activityType":"FOOD","latitude":13.0070,"longitude":77.5700,"description":"Legendary Bangalore breakfast spot, famous for benne masala dosa"},
+  {"id":"rest_005","name":"Truffles","area":"Koramangala","activityType":"FOOD","latitude":12.9343,"longitude":77.6239,"description":"Best burgers in Bangalore, always packed"},
+  {"id":"rest_006","name":"Byg Brewski Brewing Company","area":"Hennur","activityType":"FOOD","latitude":13.0480,"longitude":77.6450,"description":"Huge microbrewery with great food and ambiance"},
+  {"id":"rest_007","name":"Nagarjuna","area":"Residency Road","activityType":"FOOD","latitude":12.9719,"longitude":77.6060,"description":"Famous Andhra meals on banana leaf"},
+  {"id":"rest_008","name":"Social","area":"Indiranagar","activityType":"FOOD","latitude":12.9790,"longitude":77.6393,"description":"Trendy cafe-bar with workspace vibes"},
+  {"id":"rest_009","name":"Hole in the Wall Cafe","area":"Indiranagar","activityType":"FOOD","latitude":12.9786,"longitude":77.6386,"description":"Cozy neighbourhood cafe with great brunches"},
+  {"id":"rest_010","name":"Brahmin's Coffee Bar","area":"Shivajinagar","activityType":"FOOD","latitude":12.9819,"longitude":77.5980,"description":"Classic idli-vada-chutney breakfast spot"},
+  {"id":"rest_011","name":"Fatty Bao","area":"Indiranagar","activityType":"FOOD","latitude":12.9793,"longitude":77.6399,"description":"Asian comfort food and dim sum"},
+  {"id":"rest_012","name":"Onesta","area":"HSR Layout","activityType":"FOOD","latitude":12.9134,"longitude":77.6365,"description":"Casual dining pizza and pasta"},
+  {"id":"rest_013","name":"Ponnusamy Hotel","area":"Residency Road","activityType":"FOOD","latitude":12.9714,"longitude":77.6068,"description":"Tamil Nadu non-veg thali meals"},
+  {"id":"rest_014","name":"Hammered","area":"HSR Layout","activityType":"FOOD","latitude":12.9119,"longitude":77.6343,"description":"Craft beer and good food in HSR"},
+  {"id":"rest_015","name":"Punjab Grill","area":"Whitefield","activityType":"FOOD","latitude":12.9698,"longitude":77.7499,"description":"Upscale North Indian dining"}
+]

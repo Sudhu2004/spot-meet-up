@@ -1,0 +1,12 @@
+[
+  {"id":"park_001","name":"Cubbon Park","area":"Cubbon Park","activityType":"HANGOUT","latitude":12.9763,"longitude":77.5929,"description":"Sprawling 300-acre park in the heart of Bangalore"},
+  {"id":"park_002","name":"Lalbagh Botanical Garden","area":"Lalbagh","activityType":"HANGOUT","latitude":12.9507,"longitude":77.5848,"description":"Historic botanical garden with a glass house"},
+  {"id":"park_003","name":"Ulsoor Lake","area":"Ulsoor","activityType":"HANGOUT","latitude":12.9836,"longitude":77.6210,"description":"Beautiful lake with boating and walking path"},
+  {"id":"park_004","name":"Bannerghatta National Park","area":"Bannerghatta","activityType":"HANGOUT","latitude":12.7989,"longitude":77.5741,"description":"National park with safari and butterfly park"},
+  {"id":"park_005","name":"Sankey Tank","area":"Sadashivanagar","activityType":"HANGOUT","latitude":13.0103,"longitude":77.5736,"description":"Peaceful lake with jogging track and greenery"},
+  {"id":"park_006","name":"Freedom Park","area":"Shivajinagar","activityType":"HANGOUT","latitude":12.9829,"longitude":77.5749,"description":"Former prison turned public park"},
+  {"id":"park_007","name":"Agara Lake","area":"HSR Layout","activityType":"HANGOUT","latitude":12.9122,"longitude":77.6350,"description":"Scenic lake in HSR Layout, good for evening walks"},
+  {"id":"park_008","name":"Hebbal Lake","area":"Hebbal","activityType":"HANGOUT","latitude":13.0450,"longitude":77.5956,"description":"Large lake with flamingos and migratory birds"},
+  {"id":"park_009","name":"Kaikondrahalli Lake","area":"Sarjapur Road","activityType":"HANGOUT","latitude":12.9083,"longitude":77.6867,"description":"Community lake with walking path and birdwatching"},
+  {"id":"park_010","name":"Iblur Lake","area":"HSR Layout","activityType":"HANGOUT","latitude":12.9015,"longitude":77.6428,"description":"Quiet lake area for picnics and relaxation"}
+]

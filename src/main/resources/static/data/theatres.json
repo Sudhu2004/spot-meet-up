@@ -1,0 +1,10 @@
+[
+  {"id":"thtr_001","name":"PVR Cinemas - Forum Mall","area":"Koramangala","activityType":"MOVIE","latitude":12.9345,"longitude":77.6271,"description":"Multiplex with latest releases, great sound system"},
+  {"id":"thtr_002","name":"INOX - Garuda Mall","area":"Magrath Road","activityType":"MOVIE","latitude":12.9721,"longitude":77.6050,"description":"Premium multiplex in central Bangalore"},
+  {"id":"thtr_003","name":"Cinepolis - Nexus Shantiniketan","area":"Whitefield","activityType":"MOVIE","latitude":12.9767,"longitude":77.7465,"description":"Modern multiplex with recliner seats"},
+  {"id":"thtr_004","name":"PVR - Orion Mall","area":"Rajajinagar","activityType":"MOVIE","latitude":13.0113,"longitude":77.5543,"description":"Large multiplex with multiple screens"},
+  {"id":"thtr_005","name":"Cinepolis - Royal Meenakshi","area":"Bannerghatta Road","activityType":"MOVIE","latitude":12.8793,"longitude":77.5930,"description":"South Bangalore multiplex"},
+  {"id":"thtr_006","name":"INOX - UB City","area":"UB City","activityType":"MOVIE","latitude":12.9718,"longitude":77.5965,"description":"Luxury cinema in premium UB City mall"},
+  {"id":"thtr_007","name":"Namma Cinemas - Jayanagar","area":"Jayanagar","activityType":"MOVIE","latitude":12.9256,"longitude":77.5827,"description":"South Bangalore cinema hub"},
+  {"id":"thtr_008","name":"Gopalan Cinemas - Bannerghatta","area":"Bannerghatta Road","activityType":"MOVIE","latitude":12.8925,"longitude":77.5985,"description":"Budget-friendly multiplex option"}
+]
