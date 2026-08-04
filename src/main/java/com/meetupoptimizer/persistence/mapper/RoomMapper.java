@@ -7,7 +7,6 @@ import com.meetupoptimizer.persistence.entity.RoomEntity;
 
 import java.util.Arrays;
 import java.util.List;
-import java.util.stream.Collectors;
 
 public class RoomMapper {
 
@@ -21,10 +20,18 @@ public class RoomMapper {
         r.setStatus(RoomStatus.valueOf(e.getStatus()));
         r.setExpiryTime(e.getExpiryTime());
         r.setOrganizerToken(e.getOrganizerToken());
-        r.setPossibleDays(parseCsv(e.getPossibleDays()));
-        r.setAllowedActivityTypes(parseCsvEnum(e.getActivityTypes()));
+        r.setCustomActivityOptions(e.getCustomActivityOptions());
         r.setCreatedAt(e.getCreatedAt());
         r.setUpdatedAt(e.getUpdatedAt());
+
+        if (e.getPossibleDays() != null && !e.getPossibleDays().isBlank()) {
+            r.setPossibleDays(Arrays.asList(e.getPossibleDays().split(",")));
+        }
+        if (e.getActivityTypes() != null && !e.getActivityTypes().isBlank()) {
+            List<ActivityType> types = Arrays.stream(e.getActivityTypes().split(","))
+                    .map(String::trim).map(ActivityType::valueOf).toList();
+            r.setAllowedActivityTypes(types);
+        }
         return r;
     }
 
@@ -38,35 +45,12 @@ public class RoomMapper {
         e.setStatus(r.getStatus().name());
         e.setExpiryTime(r.getExpiryTime());
         e.setOrganizerToken(r.getOrganizerToken());
-        e.setPossibleDays(joinCsv(r.getPossibleDays()));
-        e.setActivityTypes(joinEnumCsv(r.getAllowedActivityTypes()));
-        e.setCreatedAt(r.getCreatedAt());
-        e.setUpdatedAt(r.getUpdatedAt());
+        e.setCustomActivityOptions(r.getCustomActivityOptions());
+        if (r.getPossibleDays() != null) e.setPossibleDays(String.join(",", r.getPossibleDays()));
+        if (r.getAllowedActivityTypes() != null) {
+            e.setActivityTypes(r.getAllowedActivityTypes().stream()
+                    .map(ActivityType::name).reduce("", (a, b) -> a.isEmpty() ? b : a + "," + b));
+        }
         return e;
-    }
-
-    private static List<String> parseCsv(String csv) {
-        if (csv == null || csv.isBlank()) return List.of();
-        return Arrays.stream(csv.split(","))
-                .map(String::trim)
-                .filter(s -> !s.isEmpty())
-                .collect(Collectors.toList());
-    }
-
-    private static List<ActivityType> parseCsvEnum(String csv) {
-        return parseCsv(csv).stream()
-                .map(String::toUpperCase)
-                .map(ActivityType::valueOf)
-                .collect(Collectors.toList());
-    }
-
-    private static String joinCsv(List<String> list) {
-        if (list == null) return "";
-        return String.join(",", list);
-    }
-
-    private static String joinEnumCsv(List<ActivityType> list) {
-        if (list == null) return "";
-        return list.stream().map(Enum::name).collect(Collectors.joining(","));
     }
 }

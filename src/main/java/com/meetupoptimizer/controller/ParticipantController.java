@@ -44,8 +44,19 @@ public class ParticipantController {
     }
 
     @GetMapping("/rooms/{roomCode}/join")
-    public String showJoin(@PathVariable String roomCode, Model model) {
+    public String showJoin(@PathVariable String roomCode, Model model,
+                           HttpServletRequest request) {
         Room room = roomService.getByCode(roomCode);
+        // If already joined this session, redirect to form
+        Optional<String> existing = CookieUtil.get(request, PARTICIPANT_COOKIE);
+        if (existing.isPresent()) {
+            try {
+                Participant p = participantService.getByEditToken(existing.get());
+                if (p.getRoomId().equals(room.getId())) {
+                    return "redirect:/rooms/" + roomCode + "/participate";
+                }
+            } catch (ParticipantNotFoundException ignored) {}
+        }
         model.addAttribute("room", room);
         model.addAttribute("request", new JoinRoomRequest());
         return "room/join";
@@ -56,13 +67,11 @@ public class ParticipantController {
                        @Valid @ModelAttribute("request") JoinRoomRequest request,
                        BindingResult result,
                        HttpServletResponse response,
-                       Model model,
-                       RedirectAttributes redirectAttrs) {
+                       Model model) {
         if (result.hasErrors()) {
             model.addAttribute("room", roomService.getByCode(roomCode));
             return "room/join";
         }
-
         Participant participant = participantService.joinRoom(roomCode, request.getName());
         CookieUtil.set(response, PARTICIPANT_COOKIE, participant.getEditToken(), 30 * 24 * 3600);
         return "redirect:/rooms/" + roomCode + "/participate";
@@ -70,12 +79,9 @@ public class ParticipantController {
 
     @GetMapping("/rooms/{roomCode}/participate")
     public String participantForm(@PathVariable String roomCode,
-                                  HttpServletRequest request,
-                                  Model model) {
+                                  HttpServletRequest request, Model model) {
         Optional<String> tokenOpt = CookieUtil.get(request, PARTICIPANT_COOKIE);
-        if (tokenOpt.isEmpty()) {
-            return "redirect:/rooms/" + roomCode + "/join";
-        }
+        if (tokenOpt.isEmpty()) return "redirect:/rooms/" + roomCode + "/join";
 
         Room room = roomService.getByCode(roomCode);
         Participant participant;
@@ -88,8 +94,6 @@ public class ParticipantController {
         model.addAttribute("room", room);
         model.addAttribute("participant", participant);
         model.addAttribute("areas", getUniqueAreas());
-        model.addAttribute("activityTypes", com.meetupoptimizer.domain.model.ActivityType.values());
-        model.addAttribute("travelModes", com.meetupoptimizer.domain.model.TravelMode.values());
         return "participant/form";
     }
 
@@ -134,12 +138,7 @@ public class ParticipantController {
         String token = CookieUtil.get(request, PARTICIPANT_COOKIE)
                 .orElseThrow(() -> new ParticipantNotFoundException("No token"));
         participantService.savePreferences(token, req);
-        // Trigger live recommendation update
-        try {
-            recommendationService.triggerUpdate(roomCode);
-        } catch (Exception e) {
-            // non-blocking — recommendations are best-effort
-        }
+        try { recommendationService.triggerUpdate(roomCode); } catch (Exception ignored) {}
         return ResponseEntity.ok("ok");
     }
 
@@ -159,8 +158,6 @@ public class ParticipantController {
         return placeProvider.getAll().stream()
                 .map(Place::getArea)
                 .filter(a -> a != null && !a.isBlank())
-                .distinct()
-                .sorted()
-                .toList();
+                .distinct().sorted().toList();
     }
 }

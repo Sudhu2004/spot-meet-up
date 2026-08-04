@@ -6,14 +6,9 @@ import com.meetupoptimizer.provider.travel.TravelProvider;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Pure-Java recommendation pipeline. Has zero Spring / JPA / infrastructure dependencies.
- * Input: room + participants (with slots & preferences already loaded).
- * Output: ranked list of Recommendation domain objects.
- */
 public class RecommendationEngine {
 
-    private final CandidateGenerator  candidateGenerator;
+    private final CandidateGenerator   candidateGenerator;
     private final AvailabilityAnalyzer availabilityAnalyzer;
     private final ScoreCalculator      scoreCalculator;
     private final RankingEngine        rankingEngine;
@@ -21,7 +16,6 @@ public class RecommendationEngine {
     public RecommendationEngine(TravelProvider travelProvider) {
         TravelAnalyzer     travelAnalyzer     = new TravelAnalyzer(travelProvider);
         PreferenceAnalyzer preferenceAnalyzer = new PreferenceAnalyzer();
-
         this.candidateGenerator   = new CandidateGenerator();
         this.availabilityAnalyzer = new AvailabilityAnalyzer();
         this.scoreCalculator      = new ScoreCalculator(travelAnalyzer, preferenceAnalyzer);
@@ -30,6 +24,7 @@ public class RecommendationEngine {
 
     public List<Recommendation> generate(Room room, List<Participant> participants) {
         List<Participant> eligible = participants.stream()
+                .filter(p -> !p.isLeft())
                 .filter(p -> !p.getPreferences().isEmpty() && !p.getAvailabilitySlots().isEmpty())
                 .toList();
 
@@ -42,8 +37,7 @@ public class RecommendationEngine {
         for (Candidate c : candidates) {
             List<Participant> attending = availabilityAnalyzer.getAvailableParticipants(c, eligible);
             if (attending.isEmpty()) continue;
-            CandidateScore score = scoreCalculator.calculate(c, attending, eligible);
-            scores.add(score);
+            scores.add(scoreCalculator.calculate(c, attending, eligible));
         }
 
         List<CandidateScore> ranked = rankingEngine.rank(scores);
@@ -76,16 +70,14 @@ public class RecommendationEngine {
                     rp.setEffectiveScore(info.score());
                     rp.setTravelMinutes(info.canAttend() ? info.travelMinutes() : 0);
                     return rp;
-                })
-                .toList();
+                }).toList();
         r.setParticipantDetails(details);
         return r;
     }
 
     private String buildReason(CandidateScore s) {
-        int attending = s.getAttendingParticipants().size();
-        int total     = s.getTotalParticipants();
         return String.format("%d/%d can attend · avg travel %.0f min · score %.1f",
-                attending, total, s.getAverageTravelMinutes(), s.getTotalScore());
+                s.getAttendingParticipants().size(), s.getTotalParticipants(),
+                s.getAverageTravelMinutes(), s.getTotalScore());
     }
 }

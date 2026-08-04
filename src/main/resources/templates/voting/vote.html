@@ -4,6 +4,7 @@
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <title th:text="'Vote – ' + ${room.name} + ' | SpotMeetup'">Vote</title>
+  <link rel="icon" href="data:,"/>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"/>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css"/>
   <link rel="stylesheet" th:href="@{/css/app.css}"/>
@@ -26,51 +27,64 @@
 
       <div class="text-center mb-4">
         <h3 class="fw-bold"><i class="bi bi-ballot me-2 text-warning"></i>Cast Your Vote</h3>
-        <p class="text-muted">Drag to rank or click thumbs to approve. You can rank up to 5 options.</p>
+        <p class="text-muted">Select and rank up to 5 options. Your #1 gets the most points (Borda count).</p>
       </div>
 
-      <!-- Flash -->
-      <div th:if="${success}" class="alert alert-success mb-4">
-        <i class="bi bi-check-circle me-2"></i><span th:text="${success}"></span>
+      <!-- Not-a-participant notice -->
+      <div th:if="${participant == null}" class="alert alert-warning mb-4">
+        <i class="bi bi-person-exclamation me-2"></i>
+        <strong>You haven't joined as a participant yet.</strong>
+        <a th:href="@{'/rooms/' + ${room.roomCode} + '/join'}" class="alert-link ms-1">Join here</a>
+        to be able to vote.
+      </div>
+
+      <!-- No recommendations notice -->
+      <div th:if="${recommendations.empty}" class="alert alert-info mb-4">
+        <i class="bi bi-hourglass-split me-2"></i>
+        No recommendations have been generated yet. Make sure participants have submitted their preferences.
       </div>
 
       <!-- Recommendations to vote on -->
-      <div class="mb-4">
+      <div class="mb-4" th:if="${!recommendations.empty}">
         <template x-for="(rec, idx) in recommendations" :key="rec.id">
-          <div class="card border-0 shadow-sm mb-3"
-               :class="isSelected(rec.id) ? 'border-primary border-2' : ''">
+          <div class="card border-0 shadow-sm mb-3 transition-shadow"
+               :class="isSelected(rec.id) ? 'border border-2 border-primary' : ''">
             <div class="card-body p-4">
               <div class="d-flex justify-content-between align-items-start">
                 <div class="flex-grow-1">
                   <div class="d-flex align-items-center gap-2 mb-1">
                     <span class="badge bg-secondary rounded-pill small" x-text="'#' + (idx + 1)"></span>
-                    <strong x-text="rec.locationLabel || rec.placeName || rec.areaName"></strong>
+                    <strong x-text="rec.placeName || rec.areaName || 'Location TBD'"></strong>
                   </div>
-                  <div class="d-flex gap-3 text-muted small">
+                  <div class="d-flex flex-wrap gap-3 text-muted small">
                     <span><i class="bi bi-calendar3 me-1"></i><span x-text="capitalize(rec.dayOfWeek)"></span></span>
                     <span><i class="bi bi-clock me-1"></i><span x-text="formatTime(rec.meetingTime)"></span></span>
                     <span><i class="bi bi-tag me-1"></i><span x-text="capitalize(rec.activityType)"></span></span>
                     <span><i class="bi bi-people me-1"></i><span x-text="rec.attendance"></span> attending</span>
                   </div>
-                  <div class="mt-2">
+                  <div class="mt-1">
                     <small class="text-muted fst-italic" x-text="rec.reason"></small>
                   </div>
                   <!-- Tally bar -->
                   <div class="mt-2" x-show="tallyMax > 0">
-                    <div class="progress" style="height:6px">
-                      <div class="progress-bar bg-warning" :style="`width:${(tallies[rec.id] || 0) / tallyMax * 100}%`"></div>
+                    <div class="d-flex align-items-center gap-2">
+                      <div class="progress flex-grow-1" style="height:6px">
+                        <div class="progress-bar bg-warning"
+                             :style="`width:${(tallies[rec.id] || 0) / tallyMax * 100}%`"></div>
+                      </div>
+                      <small class="text-muted" x-text="(tallies[rec.id] || 0) + ' pts'"></small>
                     </div>
-                    <small class="text-muted"><span x-text="tallies[rec.id] || 0"></span> points</small>
                   </div>
                 </div>
                 <div class="ms-3 text-center">
                   <button class="btn btn-lg rounded-circle"
-                          :class="isSelected(rec.id) ? 'btn-success' : 'btn-outline-secondary'"
-                          x-on:click="toggleVote(rec.id)">
+                          :class="isSelected(rec.id) ? 'btn-primary' : 'btn-outline-secondary'"
+                          x-on:click="toggleVote(rec.id)"
+                          :disabled="!hasParticipant">
                     <i class="bi" :class="isSelected(rec.id) ? 'bi-hand-thumbs-up-fill' : 'bi-hand-thumbs-up'"></i>
                   </button>
                   <div class="mt-1" x-show="isSelected(rec.id)">
-                    <span class="badge bg-success rounded-pill" x-text="'#' + getRank(rec.id)"></span>
+                    <span class="badge bg-primary rounded-pill" x-text="'#' + getRank(rec.id)"></span>
                   </div>
                 </div>
               </div>
@@ -80,16 +94,24 @@
       </div>
 
       <!-- Submit -->
-      <div class="d-grid gap-2">
-        <button class="btn btn-primary btn-lg" x-on:click="submitVotes()" :disabled="selectedIds.length === 0 || saving">
-          <span x-show="!saving"><i class="bi bi-send me-2"></i>Submit Vote (<span x-text="selectedIds.length"></span> selected)</span>
-          <span x-show="saving"><span class="spinner-border spinner-border-sm me-2"></span>Submitting…</span>
+      <div class="d-grid gap-2" th:if="${!recommendations.empty}">
+        <button class="btn btn-primary btn-lg"
+                x-on:click="submitVotes()"
+                :disabled="selectedIds.length === 0 || saving || !hasParticipant">
+          <span x-show="!saving">
+            <i class="bi bi-send me-2"></i>Submit Vote
+            (<span x-text="selectedIds.length"></span> selected)
+          </span>
+          <span x-show="saving">
+            <span class="spinner-border spinner-border-sm me-2"></span>Submitting…
+          </span>
         </button>
         <a th:href="@{'/rooms/' + ${room.roomCode}}" class="btn btn-outline-secondary">
           <i class="bi bi-arrow-left me-1"></i>Back to Dashboard
         </a>
       </div>
 
+      <div x-show="successMsg" class="alert alert-success mt-3" x-text="successMsg"></div>
       <div x-show="errorMsg" class="alert alert-danger mt-3" x-text="errorMsg"></div>
     </div>
   </div>
@@ -98,9 +120,10 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script defer src="https://unpkg.com/alpinejs@3.14.1/dist/cdn.min.js"></script>
 <script th:inline="javascript">
-const ROOM_CODE = /*[[${room.roomCode}]]*/ '';
-const INITIAL_RECS = /*[[${recommendations}]]*/ [];
-const INITIAL_TALLIES = /*[[${tallies}]]*/ {};
+const ROOM_CODE        = /*[[${room.roomCode}]]*/ '';
+const INITIAL_RECS     = /*[[${recommendations}]]*/ [];
+const INITIAL_TALLIES  = /*[[${tallies}]]*/ {};
+const HAS_PARTICIPANT  = /*[[${participant != null}]]*/ false;
 
 function votingApp() {
   return {
@@ -110,11 +133,14 @@ function votingApp() {
     selectedIds: [],
     saving: false,
     errorMsg: '',
+    successMsg: '',
+    hasParticipant: HAS_PARTICIPANT,
 
     init() {
-      this.recommendations = INITIAL_RECS;
-      this.tallies = INITIAL_TALLIES;
-      this.tallyMax = Math.max(...Object.values(this.tallies || {}), 1);
+      this.recommendations = INITIAL_RECS || [];
+      this.tallies = INITIAL_TALLIES || {};
+      const vals = Object.values(this.tallies).filter(v => typeof v === 'number');
+      this.tallyMax = vals.length > 0 ? Math.max(...vals) : 1;
     },
 
     isSelected(id) { return this.selectedIds.includes(id); },
@@ -125,35 +151,56 @@ function votingApp() {
       if (i >= 0) {
         this.selectedIds.splice(i, 1);
       } else {
-        if (this.selectedIds.length >= 5) { this.errorMsg = 'You can select at most 5 options.'; return; }
+        if (this.selectedIds.length >= 5) {
+          this.errorMsg = 'You can select at most 5 options.';
+          return;
+        }
         this.selectedIds.push(id);
         this.errorMsg = '';
       }
     },
 
     async submitVotes() {
-      this.saving = true; this.errorMsg = '';
+      if (!this.hasParticipant) { this.errorMsg = 'You must join as a participant before voting.'; return; }
+      if (this.selectedIds.length === 0) { this.errorMsg = 'Select at least one recommendation.'; return; }
+      this.saving = true; this.errorMsg = ''; this.successMsg = '';
       try {
         const res = await fetch(`/rooms/${ROOM_CODE}/vote`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ rankedRecommendationIds: this.selectedIds })
         });
-        if (res.redirected) { window.location.href = res.url; return; }
-        if (!res.ok) throw new Error('Server error');
-        window.location.href = `/rooms/${ROOM_CODE}/vote`;
+        if (!res.ok) {
+          const text = await res.text();
+          throw new Error(text || 'Server error');
+        }
+        this.successMsg = 'Vote submitted! Reloading results…';
+        setTimeout(() => window.location.reload(), 1500);
       } catch(e) {
-        this.errorMsg = 'Could not submit votes. Please try again.';
+        this.errorMsg = e.message === 'No participant token'
+          ? 'You need to join the room as a participant to vote.'
+          : 'Could not submit vote. Please try again.';
       }
       this.saving = false;
     },
 
-    capitalize(s) { return s ? s.charAt(0) + s.slice(1).toLowerCase() : ''; },
+    capitalize(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : ''; },
+
     formatTime(t) {
       if (!t) return '';
-      const parts = t.split(':');
+      // Handle both "14:30:00" string and [14,30] array from Jackson
+      if (Array.isArray(t)) {
+        const h = t[0]; const m = t[1] || 0;
+        const ampm = h >= 12 ? 'PM' : 'AM';
+        const h12  = h > 12 ? h - 12 : (h === 0 ? 12 : h);
+        return `${h12}:${String(m).padStart(2,'0')} ${ampm}`;
+      }
+      const parts = String(t).split(':');
       const h = parseInt(parts[0]);
-      return `${h > 12 ? h - 12 : h}:00 ${h >= 12 ? 'PM' : 'AM'}`;
+      const m = parts[1] || '00';
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      const h12  = h > 12 ? h - 12 : (h === 0 ? 12 : h);
+      return `${h12}:${m} ${ampm}`;
     }
   };
 }

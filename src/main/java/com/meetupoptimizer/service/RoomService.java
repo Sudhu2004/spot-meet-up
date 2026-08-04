@@ -19,9 +19,7 @@ public class RoomService {
 
     private final RoomRepository roomRepository;
 
-    public RoomService(RoomRepository roomRepository) {
-        this.roomRepository = roomRepository;
-    }
+    public RoomService(RoomRepository roomRepository) { this.roomRepository = roomRepository; }
 
     @Transactional
     public Room createRoom(CreateRoomRequest request) {
@@ -30,9 +28,10 @@ public class RoomService {
         room.setName(request.getName());
         room.setDescription(request.getDescription());
         room.setStatus(RoomStatus.COLLECTING);
-        room.setExpiryTime(LocalDateTime.now().plusDays(request.getExpiryDays()));
+        room.setExpiryTime(LocalDateTime.now().plusDays(Math.max(1, request.getExpiryDays())));
         room.setOrganizerToken(TokenGenerator.generateToken());
         room.setPossibleDays(request.getPossibleDays());
+        room.setCustomActivityOptions(request.getCustomActivityOptions());
         room.setAllowedActivityTypes(
                 request.getActivityTypes().stream()
                         .map(String::toUpperCase)
@@ -57,12 +56,8 @@ public class RoomService {
     @Transactional
     public Room finalizeRoom(String roomCode, String organizerToken) {
         Room room = getByCode(roomCode);
-        if (!room.isOrganizer(organizerToken)) {
-            throw new UnauthorizedException("Invalid organizer token");
-        }
-        if (!room.isCollecting()) {
-            throw new IllegalStateException("Room is not in collecting state");
-        }
+        if (!room.isOrganizer(organizerToken)) throw new UnauthorizedException("Invalid organizer token");
+        if (!room.isCollecting()) throw new IllegalStateException("Room is not in collecting state");
         room.setStatus(RoomStatus.VOTING);
         room.setUpdatedAt(LocalDateTime.now());
         return roomRepository.save(room);
@@ -82,15 +77,12 @@ public class RoomService {
     }
 
     @Transactional
-    public void deleteRoom(Long id) {
-        roomRepository.deleteById(id);
-    }
+    public void deleteRoom(Long id) { roomRepository.deleteById(id); }
 
     private String generateUniqueCode() {
         String code;
-        do {
-            code = TokenGenerator.generateRoomCode();
-        } while (roomRepository.findByRoomCode(code).isPresent());
+        do { code = TokenGenerator.generateRoomCode(); }
+        while (roomRepository.findByRoomCode(code).isPresent());
         return code;
     }
 }

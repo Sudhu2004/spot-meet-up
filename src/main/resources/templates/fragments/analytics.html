@@ -4,78 +4,167 @@
 
 <th:block th:fragment="analytics">
   <div class="card border-0 shadow-sm">
-    <div class="card-header bg-white py-3">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
       <span class="fw-semibold fs-5"><i class="bi bi-bar-chart me-1 text-primary"></i>Live Analytics</span>
-      <span class="float-end text-muted small">
+      <span class="text-muted small">
         <span th:text="${analytics.completedParticipants}"></span>/<span th:text="${analytics.totalParticipants}"></span> complete
       </span>
     </div>
     <div class="card-body">
-      <div class="row g-4">
 
-        <!-- Activity Distribution -->
-        <div class="col-md-6" th:if="${!analytics.activityDistribution.empty}">
-          <h6 class="text-muted fw-semibold mb-3">Activity Distribution</h6>
-          <div th:each="entry : ${analytics.activityDistribution}" class="mb-2">
-            <div class="d-flex justify-content-between mb-1">
-              <small th:text="${entry.key}"></small>
-              <small class="text-muted" th:text="${entry.value + ' votes'}"></small>
-            </div>
-            <div class="progress" style="height:10px">
-              <div class="progress-bar bg-primary" role="progressbar"
-                   th:style="${'width:' + (analytics.activityDistribution.values().stream().mapToInt(Integer::intValue).sum() > 0 ? entry.value * 100 / analytics.activityDistribution.values().stream().mapToInt(Integer::intValue).sum() : 0) + '%'}"></div>
-            </div>
+      <!-- Empty state -->
+      <div th:if="${analytics.activityDistribution.empty and analytics.areaPopularity.empty}"
+           class="text-center py-4 text-muted">
+        <i class="bi bi-inbox display-5 d-block mb-2"></i>
+        Analytics will appear once participants submit preferences.
+      </div>
+
+      <div th:if="${!analytics.activityDistribution.empty or !analytics.areaPopularity.empty}">
+        <div class="row g-4">
+          <!-- Activity distribution chart -->
+          <div class="col-md-6" th:if="${!analytics.activityDistribution.empty}">
+            <h6 class="text-muted fw-semibold mb-2">Activity Preferences</h6>
+            <canvas id="chart-activity" height="200"></canvas>
           </div>
-        </div>
 
-        <!-- Area Popularity -->
-        <div class="col-md-6" th:if="${!analytics.areaPopularity.empty}">
-          <h6 class="text-muted fw-semibold mb-3">Area / Place Popularity</h6>
-          <div th:each="entry, stat : ${analytics.areaPopularity}" th:if="${stat.index < 6}" class="mb-2">
-            <div class="d-flex justify-content-between mb-1">
-              <small th:text="${entry.key}"></small>
-              <small class="text-muted" th:text="${entry.value}"></small>
-            </div>
-            <div class="progress" style="height:6px">
-              <div class="progress-bar bg-info" role="progressbar"
-                   th:style="${'width:' + (analytics.areaPopularity.values().iterator().next() > 0 ? entry.value * 100 / analytics.areaPopularity.values().iterator().next() : 0) + '%'}"></div>
-            </div>
+          <!-- Day availability chart -->
+          <div class="col-md-6" th:if="${!analytics.availabilityHeatmap.empty}">
+            <h6 class="text-muted fw-semibold mb-2">Day Availability</h6>
+            <canvas id="chart-days" height="200"></canvas>
           </div>
-        </div>
 
-        <!-- Availability Heatmap -->
-        <div class="col-12" th:if="${!analytics.availabilityHeatmap.empty}">
-          <h6 class="text-muted fw-semibold mb-3">Availability Heatmap</h6>
-          <div class="table-responsive">
-            <table class="table table-sm table-bordered text-center small">
-              <thead>
-                <tr>
-                  <th class="text-muted">Time</th>
-                  <th th:each="dayEntry : ${analytics.availabilityHeatmap.values().iterator().next()}"
-                      th:text="${dayEntry.key}"></th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr th:each="hourEntry : ${analytics.availabilityHeatmap}">
-                  <td class="text-muted fw-semibold" th:text="${hourEntry.key}"></td>
-                  <td th:each="dayEntry : ${hourEntry.value}"
-                      th:classappend="${dayEntry.value > 0} ? (${dayEntry.value >= analytics.totalParticipants * 0.7} ? 'bg-success text-white' : 'bg-warning-subtle') : ''"
-                      th:text="${dayEntry.value > 0 ? dayEntry.value : '-'}"></td>
-                </tr>
-              </tbody>
-            </table>
+          <!-- Time slot chart -->
+          <div class="col-md-6" th:if="${!analytics.availabilityHeatmap.empty}">
+            <h6 class="text-muted fw-semibold mb-2">Time Slot Availability</h6>
+            <canvas id="chart-timeslots" height="200"></canvas>
           </div>
-        </div>
 
-        <!-- Empty state -->
-        <div class="col-12 text-center py-3 text-muted"
-             th:if="${analytics.activityDistribution.empty and analytics.areaPopularity.empty}">
-          <i class="bi bi-inbox display-5 d-block mb-2"></i>
-          Analytics will appear once participants submit preferences
+          <!-- Area popularity chart -->
+          <div class="col-md-6" th:if="${!analytics.areaPopularity.empty}">
+            <h6 class="text-muted fw-semibold mb-2">Popular Areas &amp; Places</h6>
+            <canvas id="chart-areas" height="200"></canvas>
+          </div>
         </div>
       </div>
     </div>
   </div>
+
+  <script th:inline="javascript">
+  (function() {
+    const analytics = /*[[${analytics}]]*/ {};
+
+    function smBar(id, labels, data, color) {
+      if (typeof smInitChart !== 'function') return;
+      smInitChart(id, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [{ data: data, backgroundColor: color || '#0d6efd', borderRadius: 6, borderSkipped: false }]
+        },
+        options: {
+          responsive: true,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: '#f0f0f0' } },
+            x: { grid: { display: false } }
+          }
+        }
+      });
+    }
+
+    function capitalize(s) { return s ? s.charAt(0) + s.slice(1).toLowerCase() : s; }
+
+    function buildCharts() {
+      // Activity distribution
+      if (analytics.activityDistribution) {
+        const entries = Object.entries(analytics.activityDistribution);
+        smBar('chart-activity',
+          entries.map(([k]) => k),
+          entries.map(([, v]) => v),
+          '#0d6efd'
+        );
+      }
+
+      // Compute day and time slot distributions from heatmap
+      if (analytics.availabilityHeatmap) {
+        const heatmap = analytics.availabilityHeatmap;
+        const dayTotals = {};
+        const slotTotals = { 'Morning': 0, 'Afternoon': 0, 'Evening': 0, 'Night': 0 };
+
+        for (const [hour, days] of Object.entries(heatmap)) {
+          const h = parseInt(hour.split(':')[0]);
+          const slot = h < 12 ? 'Morning' : h < 17 ? 'Afternoon' : h < 21 ? 'Evening' : 'Night';
+          for (const [day, count] of Object.entries(days)) {
+            dayTotals[day] = (dayTotals[day] || 0) + count;
+            slotTotals[slot] += count;
+          }
+        }
+
+        // Day availability
+        const dayOrder = ['MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY','SUNDAY'];
+        const dayEntries = dayOrder.filter(d => dayTotals[d] !== undefined)
+                           .map(d => [d, dayTotals[d]]);
+        if (dayEntries.length > 0) {
+          smBar('chart-days',
+            dayEntries.map(([d]) => capitalize(d)),
+            dayEntries.map(([, v]) => v),
+            '#20c997'
+          );
+        }
+
+        // Time slot distribution
+        const slotEntries = Object.entries(slotTotals).filter(([, v]) => v > 0);
+        if (slotEntries.length > 0) {
+          smBar('chart-timeslots',
+            slotEntries.map(([k]) => k),
+            slotEntries.map(([, v]) => v),
+            '#fd7e14'
+          );
+        }
+      }
+
+      // Area popularity
+      if (analytics.areaPopularity) {
+        const entries = Object.entries(analytics.areaPopularity).slice(0, 8);
+        if (entries.length > 0) {
+          if (typeof smInitChart !== 'function') return;
+          smInitChart('chart-areas', {
+            type: 'bar',
+            data: {
+              labels: entries.map(([k]) => k),
+              datasets: [{ data: entries.map(([, v]) => v), backgroundColor: '#6f42c1', borderRadius: 6, borderSkipped: false }]
+            },
+            options: {
+              indexAxis: 'y',
+              responsive: true,
+              plugins: { legend: { display: false } },
+              scales: {
+                x: { beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: '#f0f0f0' } },
+                y: { grid: { display: false } }
+              }
+            }
+          });
+        }
+      }
+    }
+
+    // Run immediately (script executes after swap in HTMX 2)
+    if (typeof smInitChart === 'function') {
+      buildCharts();
+    } else {
+      // Fallback: wait for Chart.js to be available
+      document.addEventListener('htmx:afterSettle', function handler() {
+        if (typeof smInitChart === 'function') {
+          buildCharts();
+          document.removeEventListener('htmx:afterSettle', handler);
+        }
+      });
+    }
+
+    // Expose for dashboard.html's htmx:afterSettle handler
+    window.initAnalyticsCharts = buildCharts;
+  })();
+  </script>
 </th:block>
 
 </body>

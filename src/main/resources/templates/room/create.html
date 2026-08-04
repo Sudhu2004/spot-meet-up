@@ -4,6 +4,7 @@
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <title>Create Room | SpotMeetup</title>
+  <link rel="icon" href="data:,"/>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"/>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css"/>
   <link rel="stylesheet" th:href="@{/css/app.css}"/>
@@ -23,15 +24,23 @@
           <h4 class="mb-0"><i class="bi bi-plus-circle me-2"></i>Create a Meetup Room</h4>
           <p class="mb-0 opacity-75 mt-1">You'll get a shareable link and organizer access</p>
         </div>
-        <div class="card-body p-4">
-          <form th:action="@{/rooms/create}" th:object="${request}" method="post">
+        <div class="card-body p-4" x-data="createRoomApp()">
+          <form th:action="@{/rooms/create}" th:object="${request}" method="post" id="createForm">
+
             <!-- Name -->
             <div class="mb-4">
               <label class="form-label fw-semibold">Room Name *</label>
               <input type="text" class="form-control" th:field="*{name}"
                      placeholder="e.g. Weekend Plans with the Gang"/>
-              <div th:if="${#fields.hasErrors('name')}" class="text-danger small mt-1"
-                   th:errors="*{name}"></div>
+              <div th:if="${#fields.hasErrors('name')}" class="text-danger small mt-1" th:errors="*{name}"></div>
+            </div>
+
+            <!-- Organizer Name -->
+            <div class="mb-4">
+              <label class="form-label fw-semibold">Your Name *</label>
+              <input type="text" class="form-control" name="organizerName" required
+                     placeholder="e.g. Alex"/>
+              <small class="text-muted">You will be auto-joined as the first participant.</small>
             </div>
 
             <!-- Description -->
@@ -44,14 +53,30 @@
             <!-- Possible Days -->
             <div class="mb-4">
               <label class="form-label fw-semibold">Possible Days *</label>
+              <p class="text-muted small mb-2">Pick which days work — participants will only see these options.</p>
+
+              <div class="d-flex flex-wrap gap-2 mb-3">
+                <button type="button" class="btn btn-sm btn-outline-primary fw-semibold px-3"
+                        x-on:click="selectWeekdays()">
+                  <i class="bi bi-briefcase me-1"></i>Weekdays (Mon–Fri)
+                </button>
+                <button type="button" class="btn btn-sm btn-warning fw-semibold px-3"
+                        x-on:click="selectWeekend()">
+                  <i class="bi bi-sun me-1"></i>Weekend (Fri–Sun)
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary px-3"
+                        x-on:click="clearDays()">
+                  <i class="bi bi-x me-1"></i>Clear
+                </button>
+              </div>
+
               <div class="d-flex flex-wrap gap-2">
                 <th:block th:each="day : ${ {'MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY','SUNDAY'} }">
-                  <div class="form-check form-check-inline">
-                    <input class="form-check-input" type="checkbox" th:name="possibleDays"
+                  <label class="day-chip" th:for="${'day-' + day}">
+                    <input class="d-none" type="checkbox" th:name="possibleDays"
                            th:value="${day}" th:id="${'day-' + day}"/>
-                    <label class="form-check-label" th:for="${'day-' + day}"
-                           th:text="${#strings.capitalize(#strings.toLowerCase(day))}"></label>
-                  </div>
+                    <span th:text="${#strings.capitalize(#strings.toLowerCase(day))}"></span>
+                  </label>
                 </th:block>
               </div>
               <div th:if="${#fields.hasErrors('possibleDays')}" class="text-danger small mt-1"
@@ -61,41 +86,59 @@
             <!-- Activity Types -->
             <div class="mb-4">
               <label class="form-label fw-semibold">Activity Types *</label>
+              <p class="text-muted small mb-2">Participants will only be shown these options when expressing preferences.</p>
               <div class="d-flex flex-wrap gap-2">
-                <div class="form-check form-check-inline">
-                  <input class="form-check-input" type="checkbox" name="activityTypes" value="FOOD" id="at-food"/>
-                  <label class="form-check-label" for="at-food"><i class="bi bi-basket me-1"></i>Food</label>
-                </div>
-                <div class="form-check form-check-inline">
-                  <input class="form-check-input" type="checkbox" name="activityTypes" value="MOVIE" id="at-movie"/>
-                  <label class="form-check-label" for="at-movie"><i class="bi bi-camera-video me-1"></i>Movie</label>
-                </div>
-                <div class="form-check form-check-inline">
-                  <input class="form-check-input" type="checkbox" name="activityTypes" value="HANGOUT" id="at-hangout"/>
-                  <label class="form-check-label" for="at-hangout"><i class="bi bi-people me-1"></i>Hangout</label>
-                </div>
-                <div class="form-check form-check-inline">
-                  <input class="form-check-input" type="checkbox" name="activityTypes" value="OTHER" id="at-other"/>
-                  <label class="form-check-label" for="at-other"><i class="bi bi-three-dots me-1"></i>Other</label>
-                </div>
+                <label class="activity-chip" for="at-food">
+                  <input class="d-none" type="checkbox" name="activityTypes" value="FOOD" id="at-food"/>
+                  <i class="bi bi-basket me-1"></i>Food
+                </label>
+                <label class="activity-chip" for="at-movie">
+                  <input class="d-none" type="checkbox" name="activityTypes" value="MOVIE" id="at-movie"/>
+                  <i class="bi bi-camera-video me-1"></i>Movie
+                </label>
+                <label class="activity-chip" for="at-hangout">
+                  <input class="d-none" type="checkbox" name="activityTypes" value="HANGOUT" id="at-hangout"/>
+                  <i class="bi bi-people me-1"></i>Hangout
+                </label>
+                <label class="activity-chip" for="at-games">
+                  <input class="d-none" type="checkbox" name="activityTypes" value="GAMES" id="at-games"/>
+                  <i class="bi bi-controller me-1"></i>Games
+                </label>
+                <label class="activity-chip" for="at-other">
+                  <input class="d-none" type="checkbox" name="activityTypes" value="OTHER" id="at-other"
+                         x-on:change="showOtherOptions = $event.target.checked"/>
+                  <i class="bi bi-three-dots me-1"></i>Other
+                </label>
               </div>
               <div th:if="${#fields.hasErrors('activityTypes')}" class="text-danger small mt-1"
                    th:errors="*{activityTypes}"></div>
+
+              <!-- Custom activity options when OTHER selected -->
+              <div class="mt-3 p-3 bg-light rounded border" x-show="showOtherOptions" x-cloak>
+                <label class="form-label fw-semibold small">Describe the activity *</label>
+                <input type="text" class="form-control form-control-sm mb-2" name="customActivityName"
+                       placeholder="e.g. Board Games, Picnic, Karaoke"/>
+                <label class="form-label fw-semibold small">Fixed options for participants (comma-separated)</label>
+                <input type="text" class="form-control form-control-sm" name="customActivityOptions"
+                       placeholder="e.g. Indoor board games, Park picnic, Karaoke bar"/>
+                <small class="text-muted">Participants will choose from these when they select "Other".</small>
+              </div>
             </div>
 
-            <!-- Expiry -->
+            <!-- Expiry Date -->
             <div class="mb-4">
-              <label class="form-label fw-semibold">Room expires in</label>
-              <select class="form-select" th:field="*{expiryDays}">
-                <option value="3">3 days</option>
-                <option value="7" selected>7 days</option>
-                <option value="14">14 days</option>
-                <option value="30">30 days</option>
-              </select>
+              <label class="form-label fw-semibold">Room closes on *</label>
+              <input type="date" class="form-control" id="expiryDatePicker"
+                     x-model="expiryDate" x-bind:min="minDate"
+                     x-on:change="updateExpiryDays()"/>
+              <input type="hidden" th:field="*{expiryDays}" x-ref="expiryDaysInput"/>
+              <small class="text-muted">Participants won't be able to join after this date.</small>
+              <div th:if="${#fields.hasErrors('expiryDays')}" class="text-danger small mt-1"
+                   th:errors="*{expiryDays}"></div>
             </div>
 
             <div class="d-grid">
-              <button type="submit" class="btn btn-primary btn-lg">
+              <button type="button" class="btn btn-primary btn-lg" x-on:click="submitForm()">
                 <i class="bi bi-arrow-right-circle me-2"></i>Create Room
               </button>
             </div>
@@ -107,5 +150,93 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script defer src="https://unpkg.com/alpinejs@3.14.1/dist/cdn.min.js"></script>
+<script>
+function createRoomApp() {
+  const today = new Date();
+  const defaultExpiry = new Date(today);
+  defaultExpiry.setDate(today.getDate() + 7);
+
+  function fmtDate(d) {
+    return d.toISOString().split('T')[0];
+  }
+
+  return {
+    expiryDate: fmtDate(defaultExpiry),
+    minDate: fmtDate(today),
+    showOtherOptions: false,
+
+    init() {
+      this.updateExpiryDays();
+      // Wire chip visual state
+      document.querySelectorAll('.day-chip input, .activity-chip input').forEach(cb => {
+        cb.addEventListener('change', () => {
+          cb.closest('label').classList.toggle('active', cb.checked);
+        });
+      });
+    },
+
+    selectWeekdays() {
+      ['MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY'].forEach(d => this._setDay(d, true));
+      ['SATURDAY','SUNDAY'].forEach(d => this._setDay(d, false));
+    },
+    selectWeekend() {
+      ['FRIDAY','SATURDAY','SUNDAY'].forEach(d => this._setDay(d, true));
+      ['MONDAY','TUESDAY','WEDNESDAY','THURSDAY'].forEach(d => this._setDay(d, false));
+    },
+    clearDays() {
+      ['MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY','SUNDAY']
+        .forEach(d => this._setDay(d, false));
+    },
+    _setDay(id, checked) {
+      const cb = document.getElementById('day-' + id);
+      if (!cb) return;
+      cb.checked = checked;
+      cb.closest('label').classList.toggle('active', checked);
+    },
+
+    updateExpiryDays() {
+      if (!this.expiryDate) return;
+      const chosen = new Date(this.expiryDate + 'T12:00:00');
+      const now = new Date();
+      now.setHours(0, 0, 0, 0);
+      const days = Math.max(1, Math.round((chosen - now) / 86400000));
+      if (this.$refs.expiryDaysInput) this.$refs.expiryDaysInput.value = days;
+    },
+
+    submitForm() {
+      this.updateExpiryDays();
+      document.getElementById('createForm').submit();
+    }
+  };
+}
+</script>
+
+<style>
+.day-chip, .activity-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 16px;
+  border: 2px solid #dee2e6;
+  border-radius: 24px;
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: all 0.15s ease;
+  user-select: none;
+  background: white;
+  color: #495057;
+}
+.day-chip:hover, .activity-chip:hover {
+  border-color: #0d6efd;
+  color: #0d6efd;
+  background: #f0f5ff;
+}
+.day-chip.active, .activity-chip.active {
+  background: #0d6efd;
+  border-color: #0d6efd;
+  color: white;
+}
+</style>
 </body>
 </html>

@@ -31,8 +31,7 @@ public class JpaParticipantRepository implements ParticipantRepository {
 
         ParticipantEntity entity;
         if (participant.getId() != null) {
-            entity = jpa.findById(participant.getId())
-                    .orElse(ParticipantMapper.toEntity(participant, room));
+            entity = jpa.findById(participant.getId()).orElse(ParticipantMapper.toEntity(participant, room));
         } else {
             entity = ParticipantMapper.toEntity(participant, room);
         }
@@ -45,9 +44,11 @@ public class JpaParticipantRepository implements ParticipantRepository {
         entity.setComfortableTravelMinutes(participant.getComfortableTravelMinutes());
         entity.setEditToken(participant.getEditToken());
         entity.setStepCompleted(participant.getStepCompleted());
+        entity.setLeft(participant.isLeft());
+        entity.setLeaveMessage(participant.getLeaveMessage());
+        entity.setLeftAt(participant.getLeftAt());
         entity.setRoom(room);
 
-        // Sync availability slots
         entity.getAvailabilitySlots().clear();
         if (participant.getAvailabilitySlots() != null) {
             for (AvailabilitySlot slot : participant.getAvailabilitySlots()) {
@@ -60,7 +61,6 @@ public class JpaParticipantRepository implements ParticipantRepository {
             }
         }
 
-        // Sync preferences
         entity.getPreferences().clear();
         if (participant.getPreferences() != null) {
             for (Preference pref : participant.getPreferences()) {
@@ -80,28 +80,11 @@ public class JpaParticipantRepository implements ParticipantRepository {
             }
         }
 
-        ParticipantEntity saved = jpa.save(entity);
-        return ParticipantMapper.toDomain(saved);
+        return ParticipantMapper.toDomain(jpa.save(entity));
     }
 
-    @Override
-    public Optional<Participant> findById(Long id) {
-        return jpa.findById(id).map(ParticipantMapper::toDomain);
-    }
-
-    @Override
-    public Optional<Participant> findByEditToken(String token) {
-        return jpa.findByEditToken(token).map(ParticipantMapper::toDomain);
-    }
-
-    @Override
-    public List<Participant> findByRoomId(Long roomId) {
-        return jpa.findByRoomId(roomId).stream().map(ParticipantMapper::toDomain).toList();
-    }
-
-    @Override
-    @Transactional
-    public void deleteById(Long id) {
-        jpa.deleteById(id);
-    }
+    @Override public Optional<Participant> findById(Long id) { return jpa.findById(id).map(ParticipantMapper::toDomain); }
+    @Override public Optional<Participant> findByEditToken(String token) { return jpa.findByEditToken(token).map(ParticipantMapper::toDomain); }
+    @Override public List<Participant> findByRoomId(Long roomId) { return jpa.findByRoomId(roomId).stream().map(ParticipantMapper::toDomain).toList(); }
+    @Override @Transactional public void deleteById(Long id) { jpa.deleteById(id); }
 }

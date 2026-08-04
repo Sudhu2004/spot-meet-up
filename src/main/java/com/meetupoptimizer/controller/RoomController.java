@@ -24,7 +24,8 @@ import java.util.Optional;
 @Controller
 public class RoomController {
 
-    private static final String ORGANIZER_COOKIE = "organizer_token";
+    private static final String ORGANIZER_COOKIE    = "organizer_token";
+    private static final String PARTICIPANT_COOKIE  = "participant_token";
 
     private final RoomService            roomService;
     private final ParticipantService     participantService;
@@ -42,9 +43,7 @@ public class RoomController {
     }
 
     @GetMapping("/")
-    public String home() {
-        return "index";
-    }
+    public String home() { return "index"; }
 
     @GetMapping("/rooms/create")
     public String showCreate(Model model) {
@@ -55,47 +54,48 @@ public class RoomController {
     @PostMapping("/rooms/create")
     public String createRoom(@Valid @ModelAttribute("request") CreateRoomRequest request,
                              BindingResult result,
+                             HttpServletRequest httpRequest,
                              HttpServletResponse response,
                              RedirectAttributes redirectAttrs) {
         if (result.hasErrors()) return "room/create";
 
         Room room = roomService.createRoom(request);
-
-        // Store organizer token in cookie for 30 days
         CookieUtil.set(response, ORGANIZER_COOKIE, room.getOrganizerToken(), 30 * 24 * 3600);
+
+        // Auto-join organizer as participant using their name (or "Organizer" fallback)
+        String organizerName = request.getOrganizerName();
+        if (organizerName == null || organizerName.isBlank()) organizerName = "Organizer";
+        try {
+            Participant organizer = participantService.joinRoom(room.getRoomCode(), organizerName.trim());
+            CookieUtil.set(response, PARTICIPANT_COOKIE, organizer.getEditToken(), 30 * 24 * 3600);
+        } catch (Exception ignored) {}
 
         redirectAttrs.addFlashAttribute("room", room);
         return "redirect:/rooms/" + room.getRoomCode() + "/created";
     }
 
     @GetMapping("/rooms/{roomCode}/created")
-    public String roomCreated(@PathVariable String roomCode,
-                              Model model,
-                              HttpServletRequest request) {
+    public String roomCreated(@PathVariable String roomCode, Model model, HttpServletRequest request) {
         Room room = roomService.getByCode(roomCode);
         Optional<String> orgToken = CookieUtil.get(request, ORGANIZER_COOKIE);
         model.addAttribute("room", room);
-        model.addAttribute("isOrganizer", orgToken.map(t -> room.isOrganizer(t)).orElse(false));
+        model.addAttribute("isOrganizer", orgToken.map(room::isOrganizer).orElse(false));
         return "room/created";
     }
 
     @GetMapping("/rooms/{roomCode}")
-    public String dashboard(@PathVariable String roomCode,
-                            Model model,
-                            HttpServletRequest request) {
+    public String dashboard(@PathVariable String roomCode, Model model, HttpServletRequest request) {
         Room room = roomService.getByCode(roomCode);
         List<Participant> participants = participantService.getByRoomId(room.getId());
         AnalyticsDto analytics = analyticsService.compute(participants);
 
         Optional<String> orgToken  = CookieUtil.get(request, ORGANIZER_COOKIE);
-        Optional<String> partToken = CookieUtil.get(request, "participant_token");
-
-        boolean isOrganizer = orgToken.map(t -> room.isOrganizer(t)).orElse(false);
+        Optional<String> partToken = CookieUtil.get(request, PARTICIPANT_COOKIE);
 
         model.addAttribute("room", room);
         model.addAttribute("participants", participants);
         model.addAttribute("analytics", analytics);
-        model.addAttribute("isOrganizer", isOrganizer);
+        model.addAttribute("isOrganizer", orgToken.map(room::isOrganizer).orElse(false));
         model.addAttribute("hasParticipantToken", partToken.isPresent());
         return "room/dashboard";
     }

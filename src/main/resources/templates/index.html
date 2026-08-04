@@ -4,19 +4,17 @@
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <title>SpotMeetup – Plan your perfect group meetup</title>
+  <link rel="icon" href="data:,"/>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"/>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css"/>
   <link rel="stylesheet" th:href="@{/css/app.css}"/>
 </head>
 <body class="bg-light">
-
 <nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm">
   <div class="container">
     <a class="navbar-brand fw-bold" href="/"><i class="bi bi-geo-alt-fill me-1"></i>SpotMeetup</a>
   </div>
 </nav>
-
-<!-- Hero -->
 <div class="bg-primary text-white py-5">
   <div class="container text-center py-4">
     <h1 class="display-4 fw-bold mb-3">Plan your group meetup, stress-free</h1>
@@ -26,61 +24,39 @@
     </a>
   </div>
 </div>
-
-<!-- Join room by code -->
 <div class="container py-5">
   <div class="row justify-content-center">
     <div class="col-md-5">
       <div class="card shadow-sm border-0">
         <div class="card-body p-4">
           <h5 class="card-title mb-3"><i class="bi bi-door-open me-2 text-primary"></i>Join a Room</h5>
-          <p class="text-muted small">Got a room code? Enter it below to join your group.</p>
+          <p class="text-muted small">Got a room code? Enter it below.</p>
           <form action="#" x-data="{code:''}" x-on:submit.prevent="window.location='/rooms/'+code.toUpperCase()+'/join'">
             <div class="input-group">
-              <input type="text" class="form-control form-control-lg text-uppercase fw-bold letter-spacing-2"
+              <input type="text" class="form-control form-control-lg text-uppercase fw-bold"
                      placeholder="ABCD1234" maxlength="8" x-model="code" style="letter-spacing:3px"/>
-              <button class="btn btn-primary px-4" type="submit">
-                <i class="bi bi-arrow-right"></i> Join
-              </button>
+              <button class="btn btn-primary px-4" type="submit"><i class="bi bi-arrow-right"></i> Join</button>
             </div>
           </form>
         </div>
       </div>
     </div>
   </div>
-
-  <!-- How it works -->
   <div class="row mt-5 g-4 text-center">
-    <div class="col-md-4">
-      <div class="card border-0 h-100 shadow-sm">
-        <div class="card-body p-4">
-          <div class="display-5 text-primary mb-3">1</div>
-          <h5>Create a Room</h5>
-          <p class="text-muted">Organiser picks days, allowed activity types and sets an expiry.</p>
-        </div>
-      </div>
-    </div>
-    <div class="col-md-4">
-      <div class="card border-0 h-100 shadow-sm">
-        <div class="card-body p-4">
-          <div class="display-5 text-primary mb-3">2</div>
-          <h5>Everyone Submits</h5>
-          <p class="text-muted">Participants share availability, starting location, travel comfort and preferences.</p>
-        </div>
-      </div>
-    </div>
-    <div class="col-md-4">
-      <div class="card border-0 h-100 shadow-sm">
-        <div class="card-body p-4">
-          <div class="display-5 text-primary mb-3">3</div>
-          <h5>Vote &amp; Decide</h5>
-          <p class="text-muted">The engine generates top recommendations. Group votes, result is final.</p>
-        </div>
-      </div>
-    </div>
+    <div class="col-md-4"><div class="card border-0 h-100 shadow-sm"><div class="card-body p-4">
+      <div class="display-5 text-primary mb-3">1</div><h5>Create a Room</h5>
+      <p class="text-muted">Organiser picks days, activity types and sets an expiry date.</p>
+    </div></div></div>
+    <div class="col-md-4"><div class="card border-0 h-100 shadow-sm"><div class="card-body p-4">
+      <div class="display-5 text-primary mb-3">2</div><h5>Everyone Submits</h5>
+      <p class="text-muted">Share availability, location, travel comfort and preferences.</p>
+    </div></div></div>
+    <div class="col-md-4"><div class="card border-0 h-100 shadow-sm"><div class="card-body p-4">
+      <div class="display-5 text-primary mb-3">3</div><h5>Vote &amp; Decide</h5>
+      <p class="text-muted">The engine generates top recommendations. Vote, result is final.</p>
+    </div></div></div>
   </div>
 </div>
-
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script defer src="https://unpkg.com/alpinejs@3.14.1/dist/cdn.min.js"></script>
 </body>

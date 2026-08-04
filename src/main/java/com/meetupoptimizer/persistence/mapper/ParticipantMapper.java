@@ -2,7 +2,6 @@ package com.meetupoptimizer.persistence.mapper;
 
 import com.meetupoptimizer.domain.model.*;
 import com.meetupoptimizer.persistence.entity.*;
-
 import java.util.ArrayList;
 import java.util.List;
 
@@ -21,6 +20,9 @@ public class ParticipantMapper {
         p.setComfortableTravelMinutes(e.getComfortableTravelMinutes());
         p.setEditToken(e.getEditToken());
         p.setStepCompleted(e.getStepCompleted());
+        p.setLeft(e.isLeft());
+        p.setLeaveMessage(e.getLeaveMessage());
+        p.setLeftAt(e.getLeftAt());
         p.setCreatedAt(e.getCreatedAt());
         p.setUpdatedAt(e.getUpdatedAt());
 
@@ -58,7 +60,6 @@ public class ParticipantMapper {
             }
             p.setPreferences(prefs);
         }
-
         return p;
     }
 
@@ -75,6 +76,9 @@ public class ParticipantMapper {
         e.setComfortableTravelMinutes(p.getComfortableTravelMinutes());
         e.setEditToken(p.getEditToken());
         e.setStepCompleted(p.getStepCompleted());
+        e.setLeft(p.isLeft());
+        e.setLeaveMessage(p.getLeaveMessage());
+        e.setLeftAt(p.getLeftAt());
         return e;
     }
 }

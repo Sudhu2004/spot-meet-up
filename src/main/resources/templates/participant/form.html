@@ -4,6 +4,7 @@
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <title th:text="'Your Preferences – ' + ${room.name} + ' | SpotMeetup'">Preferences</title>
+  <link rel="icon" href="data:,"/>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"/>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css"/>
   <link rel="stylesheet" th:href="@{/css/app.css}"/>
@@ -17,64 +18,101 @@
   </div>
 </nav>
 
-<!-- Alpine.js wizard -->
 <div class="container py-4" x-data="preferencesWizard()" x-init="init()">
 
   <!-- Progress bar -->
   <div class="row justify-content-center mb-4">
     <div class="col-md-8">
       <div class="d-flex justify-content-between align-items-center mb-2">
-        <small class="text-muted">Step <span x-text="step"></span> of 4</small>
+        <small class="text-muted">Step <span x-text="step > 4 ? 4 : step"></span> of 4</small>
         <small class="text-muted" th:text="'Hi, ' + ${participant.name} + '!'"></small>
       </div>
       <div class="progress" style="height:8px">
-        <div class="progress-bar bg-primary transition-all" :style="`width:${step * 25}%`"></div>
+        <div class="progress-bar bg-primary"
+             :style="`width:${Math.min(step, 4) * 25}%`"></div>
       </div>
       <div class="d-flex justify-content-between mt-1">
-        <small th:each="label, s : ${ {'Availability','Location','Travel','Preferences'} }"
-               th:text="${label}"
-               x-bind:class="step > ${s.index} ? 'text-primary fw-semibold' : 'text-muted'"></small>
+        <small class="text-muted" :class="step >= 1 ? 'text-primary fw-semibold' : ''">Availability</small>
+        <small class="text-muted" :class="step >= 2 ? 'text-primary fw-semibold' : ''">Location</small>
+        <small class="text-muted" :class="step >= 3 ? 'text-primary fw-semibold' : ''">Travel</small>
+        <small class="text-muted" :class="step >= 4 ? 'text-primary fw-semibold' : ''">Preferences</small>
       </div>
     </div>
   </div>
 
-  <!-- ── Step 1: Availability ───────────────────────────────── -->
+  <!-- ── Step 1: Availability ── -->
   <div class="row justify-content-center" x-show="step === 1" x-cloak>
     <div class="col-md-7">
       <div class="card border-0 shadow-sm">
         <div class="card-body p-4">
           <h5 class="fw-bold mb-1"><i class="bi bi-calendar3 me-2 text-primary"></i>When are you available?</h5>
-          <p class="text-muted mb-4">Add all day + time combinations that work for you.</p>
+          <p class="text-muted mb-4">Select a day then pick your available time slots.</p>
 
-          <template x-for="(slot, idx) in slots" :key="idx">
-            <div class="row g-2 mb-2 align-items-center">
-              <div class="col-4">
-                <select class="form-select" x-model="slot.dayOfWeek">
-                  <th:block th:each="d : ${ {'MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY','SUNDAY'} }">
-                    <option th:value="${d}" th:text="${#strings.capitalize(#strings.toLowerCase(d))}"></option>
-                  </th:block>
-                </select>
-              </div>
-              <div class="col-3">
-                <input type="time" class="form-control" x-model="slot.availableFrom"/>
-              </div>
-              <div class="col-3">
-                <input type="time" class="form-control" x-model="slot.availableUntil"/>
-              </div>
-              <div class="col-2 text-center">
-                <button class="btn btn-sm btn-outline-danger" x-on:click="removeSlot(idx)" x-show="slots.length > 1">
-                  <i class="bi bi-trash"></i>
+          <!-- Day chips (only room's possible days) -->
+          <label class="form-label fw-semibold small text-muted text-uppercase">Select days</label>
+          <div class="d-flex flex-wrap gap-2 mb-4">
+            <template x-for="d in possibleDays" :key="d">
+              <button type="button" class="btn btn-sm"
+                      :class="isDaySelected(d) ? 'btn-primary' : 'btn-outline-secondary'"
+                      x-on:click="toggleDay(d)"
+                      x-text="capitalize(d)">
+              </button>
+            </template>
+          </div>
+
+          <!-- Time slot selection per day -->
+          <template x-for="(daySlots, dayKey) in selectedDaySlots" :key="dayKey">
+            <div class="mb-4 p-3 bg-light rounded">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <strong x-text="capitalize(dayKey)"></strong>
+                <button type="button" class="btn btn-sm btn-outline-danger"
+                        x-on:click="removeDay(dayKey)">
+                  <i class="bi bi-x"></i>
                 </button>
+              </div>
+              <p class="text-muted small mb-2">Which parts of the day work?</p>
+              <div class="d-flex flex-wrap gap-2 mb-2">
+                <template x-for="preset in timePresets" :key="preset.key">
+                  <button type="button" class="btn btn-sm"
+                          :class="isSlotSelected(dayKey, preset.key) ? 'btn-success' : 'btn-outline-secondary'"
+                          x-on:click="toggleTimeSlot(dayKey, preset.key, preset.from, preset.until)">
+                    <i :class="'bi ' + preset.icon + ' me-1'"></i>
+                    <span x-text="preset.label"></span>
+                    <small class="opacity-75 ms-1" x-text="preset.range"></small>
+                  </button>
+                </template>
+                <button type="button" class="btn btn-sm btn-outline-secondary"
+                        x-on:click="toggleCustom(dayKey)"
+                        :class="hasCustom(dayKey) ? 'btn-secondary' : 'btn-outline-secondary'">
+                  <i class="bi bi-clock me-1"></i>Custom
+                </button>
+              </div>
+
+              <!-- Custom time input -->
+              <div x-show="hasCustom(dayKey)" class="row g-2 mt-1 align-items-center">
+                <div class="col-auto"><small class="text-muted fw-semibold">From</small></div>
+                <div class="col-3">
+                  <input type="time" class="form-control form-control-sm"
+                         :value="getCustom(dayKey).from"
+                         x-on:change="updateCustomFrom(dayKey, $event.target.value)"/>
+                </div>
+                <div class="col-auto"><small class="text-muted fw-semibold">To</small></div>
+                <div class="col-3">
+                  <input type="time" class="form-control form-control-sm"
+                         :value="getCustom(dayKey).until"
+                         x-on:change="updateCustomUntil(dayKey, $event.target.value)"/>
+                </div>
               </div>
             </div>
           </template>
 
-          <button class="btn btn-outline-primary btn-sm mb-4" x-on:click="addSlot()">
-            <i class="bi bi-plus-circle me-1"></i>Add another slot
-          </button>
+          <div x-show="Object.keys(selectedDaySlots).length === 0" class="text-muted small mb-4">
+            <i class="bi bi-info-circle me-1"></i>Click a day above to add your availability.
+          </div>
 
           <div class="d-grid">
-            <button class="btn btn-primary btn-lg" x-on:click="saveStep1()">
+            <button class="btn btn-primary btn-lg" x-on:click="saveStep1()"
+                    :disabled="Object.keys(selectedDaySlots).length === 0 && !saving">
               <span x-show="!saving">Next: Location <i class="bi bi-arrow-right ms-1"></i></span>
               <span x-show="saving"><span class="spinner-border spinner-border-sm me-2"></span>Saving…</span>
             </button>
@@ -85,14 +123,13 @@
     </div>
   </div>
 
-  <!-- ── Step 2: Location ───────────────────────────────────── -->
+  <!-- ── Step 2: Location ── -->
   <div class="row justify-content-center" x-show="step === 2" x-cloak>
     <div class="col-md-7">
       <div class="card border-0 shadow-sm">
         <div class="card-body p-4">
           <h5 class="fw-bold mb-1"><i class="bi bi-pin-map me-2 text-primary"></i>Where do you start from?</h5>
           <p class="text-muted mb-4">Enter your home / office area in Bangalore.</p>
-
           <div class="mb-3">
             <label class="form-label fw-semibold">Location / Area Name *</label>
             <input type="text" class="form-control form-control-lg" x-model="location.startLocation"
@@ -101,22 +138,17 @@
           <div class="row g-2 mb-4">
             <div class="col">
               <label class="form-label small text-muted">Latitude (optional)</label>
-              <input type="number" step="0.0001" class="form-control" x-model="location.latitude"
-                     placeholder="12.9784"/>
+              <input type="number" step="0.0001" class="form-control" x-model="location.latitude" placeholder="12.9784"/>
             </div>
             <div class="col">
               <label class="form-label small text-muted">Longitude (optional)</label>
-              <input type="number" step="0.0001" class="form-control" x-model="location.longitude"
-                     placeholder="77.6408"/>
+              <input type="number" step="0.0001" class="form-control" x-model="location.longitude" placeholder="77.6408"/>
             </div>
           </div>
           <p class="text-muted small"><i class="bi bi-info-circle me-1"></i>
             Coordinates improve travel estimates. Leave blank to use area-level approximation.</p>
-
           <div class="d-flex gap-2">
-            <button class="btn btn-outline-secondary" x-on:click="step = 1">
-              <i class="bi bi-arrow-left me-1"></i>Back
-            </button>
+            <button class="btn btn-outline-secondary" x-on:click="step = 1"><i class="bi bi-arrow-left me-1"></i>Back</button>
             <button class="btn btn-primary flex-grow-1" x-on:click="saveStep2()">
               <span x-show="!saving">Next: Travel <i class="bi bi-arrow-right ms-1"></i></span>
               <span x-show="saving"><span class="spinner-border spinner-border-sm me-2"></span>Saving…</span>
@@ -128,7 +160,7 @@
     </div>
   </div>
 
-  <!-- ── Step 3: Travel ─────────────────────────────────────── -->
+  <!-- ── Step 3: Travel ── -->
   <div class="row justify-content-center" x-show="step === 3" x-cloak>
     <div class="col-md-7">
       <div class="card border-0 shadow-sm">
@@ -140,8 +172,7 @@
             <label class="form-label fw-semibold">Travel Mode *</label>
             <div class="d-flex flex-wrap gap-2">
               <template x-for="mode in ['CAR','BIKE','METRO','BUS','WALK']" :key="mode">
-                <button type="button"
-                        class="btn"
+                <button type="button" class="btn"
                         :class="travel.travelMode === mode ? 'btn-primary' : 'btn-outline-secondary'"
                         x-on:click="travel.travelMode = mode"
                         x-text="mode.charAt(0) + mode.slice(1).toLowerCase()">
@@ -154,11 +185,10 @@
             <label class="form-label fw-semibold">Comfortable travel time</label>
             <div class="d-flex flex-wrap gap-2">
               <template x-for="mins in [20,30,45,60,90,120]" :key="mins">
-                <button type="button"
-                        class="btn"
+                <button type="button" class="btn"
                         :class="travel.comfortableTravelMinutes === mins ? 'btn-primary' : 'btn-outline-secondary'"
                         x-on:click="travel.comfortableTravelMinutes = mins"
-                        :x-text="mins + ' min'">
+                        x-text="mins + ' min'">
                 </button>
               </template>
             </div>
@@ -166,9 +196,7 @@
           </div>
 
           <div class="d-flex gap-2">
-            <button class="btn btn-outline-secondary" x-on:click="step = 2">
-              <i class="bi bi-arrow-left me-1"></i>Back
-            </button>
+            <button class="btn btn-outline-secondary" x-on:click="step = 2"><i class="bi bi-arrow-left me-1"></i>Back</button>
             <button class="btn btn-primary flex-grow-1" x-on:click="saveStep3()">
               <span x-show="!saving">Next: Preferences <i class="bi bi-arrow-right ms-1"></i></span>
               <span x-show="saving"><span class="spinner-border spinner-border-sm me-2"></span>Saving…</span>
@@ -180,13 +208,13 @@
     </div>
   </div>
 
-  <!-- ── Step 4: Preferences ───────────────────────────────── -->
+  <!-- ── Step 4: Preferences ── -->
   <div class="row justify-content-center" x-show="step === 4" x-cloak>
     <div class="col-md-8">
       <div class="card border-0 shadow-sm">
         <div class="card-body p-4">
           <h5 class="fw-bold mb-1"><i class="bi bi-heart me-2 text-primary"></i>What are you up for?</h5>
-          <p class="text-muted mb-4">Add preferences in priority order (P1 = top choice). You can reorder with arrows.</p>
+          <p class="text-muted mb-4">Add preferences in priority order (P1 = top choice).</p>
 
           <template x-for="(pref, idx) in preferences" :key="idx">
             <div class="card mb-3 border-0 bg-light">
@@ -207,24 +235,29 @@
                 </div>
 
                 <div class="row g-2">
+                  <!-- Activity type (filtered to room's allowed types) -->
                   <div class="col-6">
                     <label class="form-label small fw-semibold">Activity</label>
-                    <select class="form-select form-select-sm" x-model="pref.activityType">
-                      <option value="FOOD">Food</option>
-                      <option value="MOVIE">Movie</option>
-                      <option value="HANGOUT">Hangout</option>
-                      <option value="OTHER">Other</option>
+                    <select class="form-select form-select-sm" x-model="pref.activityType"
+                            x-on:change="onActivityChange(idx)">
+                      <template x-for="t in allowedTypes" :key="t">
+                        <option :value="t" x-text="activityLabel(t)"></option>
+                      </template>
                     </select>
                   </div>
-                  <div class="col-6">
+
+                  <!-- Location type (hidden for MOVIE/OTHER/GAMES special handling) -->
+                  <div class="col-6" x-show="!hasSpecialUI(pref.activityType)">
                     <label class="form-label small fw-semibold">Preference Type</label>
                     <select class="form-select form-select-sm" x-model="pref.locationType">
                       <option value="AREA">By Area</option>
                       <option value="PLACE">Specific Place</option>
                     </select>
                   </div>
-                  <div class="col-12" x-show="pref.locationType === 'AREA'">
-                    <label class="form-label small fw-semibold">Area</label>
+
+                  <!-- Area selector -->
+                  <div class="col-12" x-show="pref.locationType === 'AREA' && !hasSpecialUI(pref.activityType)">
+                    <label class="form-label small fw-semibold">Preferred Area</label>
                     <select class="form-select form-select-sm" x-model="pref.areaName">
                       <option value="">Any area</option>
                       <th:block th:each="a : ${areas}">
@@ -232,7 +265,9 @@
                       </th:block>
                     </select>
                   </div>
-                  <div class="col-12" x-show="pref.locationType === 'PLACE'">
+
+                  <!-- Place search -->
+                  <div class="col-12" x-show="pref.locationType === 'PLACE' && !hasSpecialUI(pref.activityType)">
                     <label class="form-label small fw-semibold">Place Name</label>
                     <div class="position-relative">
                       <input type="text" class="form-control form-control-sm"
@@ -241,15 +276,47 @@
                              placeholder="Search for a place…"/>
                       <div x-show="pref.suggestions && pref.suggestions.length > 0"
                            class="list-group position-absolute w-100 shadow-sm" style="z-index:1000">
-                        <template x-for="suggestion in pref.suggestions" :key="suggestion.id">
+                        <template x-for="s in pref.suggestions" :key="s.id">
                           <button type="button" class="list-group-item list-group-item-action py-1 px-2 small"
-                                  x-on:click="selectPlace(idx, suggestion)">
-                            <strong x-text="suggestion.name"></strong>
-                            <span class="text-muted ms-1" x-text="'– ' + suggestion.area"></span>
+                                  x-on:click="selectPlace(idx, s)">
+                            <strong x-text="s.name"></strong>
+                            <span class="text-muted ms-1" x-text="'– ' + s.area"></span>
                           </button>
                         </template>
                       </div>
                     </div>
+                  </div>
+
+                  <!-- Movie special UI -->
+                  <div class="col-12" x-show="pref.activityType === 'MOVIE'">
+                    <label class="form-label small fw-semibold">Movie preference (genre / specific title)</label>
+                    <input type="text" class="form-control form-control-sm"
+                           x-model="pref.areaName" placeholder="e.g. Action movies, Sci-fi, Avengers…"/>
+                    <small class="text-muted">Optional — helps match you with others who want similar movies.</small>
+                  </div>
+
+                  <!-- GAMES special UI -->
+                  <div class="col-12" x-show="pref.activityType === 'GAMES'">
+                    <label class="form-label small fw-semibold">Games preference</label>
+                    <input type="text" class="form-control form-control-sm"
+                           x-model="pref.areaName" placeholder="e.g. Board games, Video games, Cricket…"/>
+                  </div>
+
+                  <!-- OTHER special UI -->
+                  <div class="col-12" x-show="pref.activityType === 'OTHER'">
+                    <label class="form-label small fw-semibold">What exactly?</label>
+                    <template x-if="customOptions.length > 0">
+                      <select class="form-select form-select-sm" x-model="pref.areaName">
+                        <option value="">Select an option…</option>
+                        <template x-for="opt in customOptions" :key="opt">
+                          <option :value="opt" x-text="opt"></option>
+                        </template>
+                      </select>
+                    </template>
+                    <template x-if="customOptions.length === 0">
+                      <input type="text" class="form-control form-select-sm"
+                             x-model="pref.areaName" placeholder="Describe your preference…"/>
+                    </template>
                   </div>
                 </div>
               </div>
@@ -275,15 +342,20 @@
     </div>
   </div>
 
-  <!-- ── Step 5: Done ───────────────────────────────────────── -->
+  <!-- ── Step 5: Done ── -->
   <div class="row justify-content-center" x-show="step === 5" x-cloak>
     <div class="col-md-6 text-center py-5">
       <div class="display-1 mb-3">🎉</div>
       <h3 class="fw-bold mb-2">You're all set!</h3>
       <p class="text-muted mb-4">Your preferences have been submitted. The recommendation engine is now factoring you in.</p>
-      <a th:href="@{'/rooms/' + ${room.roomCode}}" class="btn btn-primary btn-lg px-5">
-        <i class="bi bi-speedometer2 me-2"></i>View Dashboard
-      </a>
+      <div class="d-grid gap-2 col-8 mx-auto">
+        <a th:href="@{'/rooms/' + ${room.roomCode}}" class="btn btn-primary btn-lg">
+          <i class="bi bi-speedometer2 me-2"></i>View Dashboard
+        </a>
+        <button type="button" class="btn btn-outline-secondary" x-on:click="editPreferences()">
+          <i class="bi bi-pencil me-2"></i>Edit My Preferences
+        </button>
+      </div>
     </div>
   </div>
 
@@ -292,47 +364,144 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script defer src="https://unpkg.com/alpinejs@3.14.1/dist/cdn.min.js"></script>
 <script th:inline="javascript">
-const ROOM_CODE = /*[[${room.roomCode}]]*/ 'ROOM0000';
-const INITIAL_STEP = /*[[${participant.stepCompleted}]]*/ 0;
+const ROOM_CODE          = /*[[${room.roomCode}]]*/ 'ROOM0000';
+const INITIAL_STEP       = /*[[${participant.stepCompleted}]]*/ 0;
+const POSSIBLE_DAYS      = /*[[${room.possibleDays}]]*/ ['MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY','SUNDAY'];
+const ALLOWED_TYPES_RAW  = /*[[${room.allowedActivityTypes}]]*/ ['FOOD','MOVIE','HANGOUT','OTHER'];
+const CUSTOM_OPTIONS_RAW = /*[[${room.customActivityOptions}]]*/ '';
 
 function preferencesWizard() {
+  const TIME_PRESETS = [
+    { key: 'MORNING',   label: 'Morning',   from: '06:00', until: '12:00', icon: 'bi-sunrise',    range: '6am–12pm' },
+    { key: 'AFTERNOON', label: 'Afternoon', from: '12:00', until: '17:00', icon: 'bi-sun',         range: '12–5pm'   },
+    { key: 'EVENING',   label: 'Evening',   from: '17:00', until: '21:00', icon: 'bi-sunset',      range: '5–9pm'    },
+    { key: 'NIGHT',     label: 'Night',     from: '21:00', until: '23:59', icon: 'bi-moon-stars',  range: '9pm–12am' },
+  ];
+
+  const ACTIVITY_LABELS = { FOOD: 'Food', MOVIE: 'Movie', HANGOUT: 'Hangout', GAMES: 'Games', OTHER: 'Other' };
+
   return {
     step: 1,
     saving: false,
     errorMsg: '',
 
-    slots: [{ dayOfWeek: 'SATURDAY', availableFrom: '15:00', availableUntil: '22:00' }],
+    possibleDays: POSSIBLE_DAYS,
+    allowedTypes: ALLOWED_TYPES_RAW,
+    customOptions: CUSTOM_OPTIONS_RAW ? CUSTOM_OPTIONS_RAW.split(',').map(s => s.trim()).filter(Boolean) : [],
+    timePresets: TIME_PRESETS,
+
+    // Step 1 state
+    selectedDaySlots: {}, // { dayKey: { presets: Set<key>, custom: { from, until, active } } }
+
+    // Step 2 state
     location: { startLocation: '', latitude: null, longitude: null },
+
+    // Step 3 state
     travel: { travelMode: 'CAR', comfortableTravelMinutes: 60 },
+
+    // Step 4 state
     preferences: [],
 
     init() {
-      this.step = Math.max(1, INITIAL_STEP + 1 > 4 ? 5 : (INITIAL_STEP + 1));
-      if (INITIAL_STEP >= 4) this.step = 5;
+      if (INITIAL_STEP >= 4) {
+        this.step = 5;
+      } else {
+        this.step = INITIAL_STEP + 1 || 1;
+      }
+      if (this.allowedTypes.length > 0 && this.preferences.length === 0) {
+        this.addPreference();
+      }
     },
 
-    addSlot() {
-      this.slots.push({ dayOfWeek: 'SATURDAY', availableFrom: '15:00', availableUntil: '22:00' });
+    // ── Day/Time slot helpers ──
+    isDaySelected(day) { return day in this.selectedDaySlots; },
+
+    toggleDay(day) {
+      if (this.isDaySelected(day)) {
+        this.removeDay(day);
+      } else {
+        this.selectedDaySlots[day] = { presets: new Set(), custom: { from: '09:00', until: '18:00', active: false } };
+        // Force Alpine reactivity
+        this.selectedDaySlots = { ...this.selectedDaySlots };
+      }
     },
-    removeSlot(idx) {
-      this.slots.splice(idx, 1);
+
+    removeDay(day) {
+      const copy = { ...this.selectedDaySlots };
+      delete copy[day];
+      this.selectedDaySlots = copy;
+    },
+
+    isSlotSelected(day, presetKey) {
+      return this.selectedDaySlots[day]?.presets?.has(presetKey) || false;
+    },
+
+    toggleTimeSlot(day, presetKey, from, until) {
+      const d = this.selectedDaySlots[day];
+      if (!d) return;
+      if (d.presets.has(presetKey)) {
+        d.presets.delete(presetKey);
+      } else {
+        d.presets.add(presetKey);
+      }
+      this.selectedDaySlots = { ...this.selectedDaySlots };
+    },
+
+    toggleCustom(day) {
+      const d = this.selectedDaySlots[day];
+      if (!d) return;
+      d.custom.active = !d.custom.active;
+      this.selectedDaySlots = { ...this.selectedDaySlots };
+    },
+
+    hasCustom(day) { return this.selectedDaySlots[day]?.custom?.active || false; },
+    getCustom(day) { return this.selectedDaySlots[day]?.custom || { from: '09:00', until: '18:00' }; },
+
+    updateCustomFrom(day, val) {
+      if (this.selectedDaySlots[day]) this.selectedDaySlots[day].custom.from = val;
+    },
+    updateCustomUntil(day, val) {
+      if (this.selectedDaySlots[day]) this.selectedDaySlots[day].custom.until = val;
+    },
+
+    buildSlots() {
+      const slots = [];
+      const presetMap = { MORNING: { from: '06:00', until: '12:00' }, AFTERNOON: { from: '12:00', until: '17:00' }, EVENING: { from: '17:00', until: '21:00' }, NIGHT: { from: '21:00', until: '23:59' } };
+      for (const [day, ds] of Object.entries(this.selectedDaySlots)) {
+        for (const pk of ds.presets) {
+          const p = presetMap[pk];
+          if (p) slots.push({ dayOfWeek: day, availableFrom: p.from, availableUntil: p.until });
+        }
+        if (ds.custom.active) {
+          slots.push({ dayOfWeek: day, availableFrom: ds.custom.from, availableUntil: ds.custom.until });
+        }
+      }
+      return slots;
+    },
+
+    // ── Preference helpers ──
+    activityLabel(t) { return { FOOD:'Food', MOVIE:'Movie', HANGOUT:'Hangout', GAMES:'Games', OTHER:'Other' }[t] || t; },
+    hasSpecialUI(t)  { return ['MOVIE','GAMES','OTHER'].includes(t); },
+
+    onActivityChange(idx) {
+      this.preferences[idx].areaName = '';
+      this.preferences[idx].placeName = '';
+      this.preferences[idx].suggestions = [];
     },
 
     addPreference() {
+      const firstType = this.allowedTypes[0] || 'FOOD';
       this.preferences.push({
-        activityType: 'FOOD', locationType: 'AREA', areaName: '', placeName: '',
-        placeProviderId: null, placeLatitude: null, placeLongitude: null, suggestions: []
+        activityType: firstType,
+        locationType: 'AREA',
+        areaName: '', placeName: '', placeProviderId: null,
+        placeLatitude: null, placeLongitude: null, suggestions: []
       });
     },
-    removePref(idx) {
-      this.preferences.splice(idx, 1);
-    },
-    moveUp(idx) {
-      if (idx > 0) { const t = this.preferences[idx]; this.preferences[idx] = this.preferences[idx-1]; this.preferences[idx-1] = t; }
-    },
-    moveDown(idx) {
-      if (idx < this.preferences.length-1) { const t = this.preferences[idx]; this.preferences[idx] = this.preferences[idx+1]; this.preferences[idx+1] = t; }
-    },
+
+    removePref(idx)  { this.preferences.splice(idx, 1); },
+    moveUp(idx)      { if (idx > 0) { [this.preferences[idx], this.preferences[idx-1]] = [this.preferences[idx-1], this.preferences[idx]]; } },
+    moveDown(idx)    { if (idx < this.preferences.length-1) { [this.preferences[idx], this.preferences[idx+1]] = [this.preferences[idx+1], this.preferences[idx]]; } },
 
     async searchPlaces(idx, q) {
       if (!q || q.length < 2) { this.preferences[idx].suggestions = []; return; }
@@ -340,15 +509,19 @@ function preferencesWizard() {
       const data = await res.json();
       this.preferences[idx].suggestions = data.slice(0, 5);
     },
+
     selectPlace(idx, place) {
-      this.preferences[idx].placeName = place.name;
-      this.preferences[idx].areaName = place.area;
-      this.preferences[idx].placeProviderId = place.id;
-      this.preferences[idx].placeLatitude = place.latitude;
-      this.preferences[idx].placeLongitude = place.longitude;
-      this.preferences[idx].suggestions = [];
+      this.preferences[idx].placeName        = place.name;
+      this.preferences[idx].areaName         = place.area;
+      this.preferences[idx].placeProviderId  = place.id;
+      this.preferences[idx].placeLatitude    = place.latitude;
+      this.preferences[idx].placeLongitude   = place.longitude;
+      this.preferences[idx].suggestions      = [];
     },
 
+    editPreferences() { this.step = 1; this.errorMsg = ''; },
+
+    // ── API helpers ──
     async post(url, body) {
       const res = await fetch(url, {
         method: 'POST',
@@ -359,11 +532,17 @@ function preferencesWizard() {
       return res;
     },
 
+    capitalize(s) {
+      if (!s) return '';
+      return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
+    },
+
     async saveStep1() {
-      if (this.slots.length === 0) { this.errorMsg = 'Add at least one availability slot.'; return; }
+      const slots = this.buildSlots();
+      if (slots.length === 0) { this.errorMsg = 'Select at least one day and time slot.'; return; }
       this.saving = true; this.errorMsg = '';
       try {
-        await this.post(`/rooms/${ROOM_CODE}/participate/step1`, { slots: this.slots });
+        await this.post(`/rooms/${ROOM_CODE}/participate/step1`, { slots });
         this.step = 2;
       } catch(e) { this.errorMsg = 'Could not save. Please try again.'; }
       this.saving = false;
@@ -396,12 +575,12 @@ function preferencesWizard() {
           preferences: this.preferences.map((p, i) => ({
             priority: i + 1,
             activityType: p.activityType,
-            locationType: p.locationType,
-            areaName: p.areaName || null,
-            placeName: p.placeName || null,
-            placeProviderId: p.placeProviderId || null,
-            placeLatitude: p.placeLatitude || null,
-            placeLongitude: p.placeLongitude || null
+            locationType: this.hasSpecialUI(p.activityType) ? 'AREA' : p.locationType,
+            areaName:     p.areaName  || null,
+            placeName:    p.placeName || null,
+            placeProviderId:  p.placeProviderId  || null,
+            placeLatitude:    p.placeLatitude    || null,
+            placeLongitude:   p.placeLongitude   || null
           }))
         });
         this.step = 5;
