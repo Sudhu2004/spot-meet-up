@@ -46,6 +46,8 @@ public class RoomMapper {
         e.setExpiryTime(r.getExpiryTime());
         e.setOrganizerToken(r.getOrganizerToken());
         e.setCustomActivityOptions(r.getCustomActivityOptions());
+        e.setCreatedAt(r.getCreatedAt());   // ← add this
+        e.setUpdatedAt(r.getUpdatedAt());   // ← add this
         if (r.getPossibleDays() != null) e.setPossibleDays(String.join(",", r.getPossibleDays()));
         if (r.getAllowedActivityTypes() != null) {
             e.setActivityTypes(r.getAllowedActivityTypes().stream()

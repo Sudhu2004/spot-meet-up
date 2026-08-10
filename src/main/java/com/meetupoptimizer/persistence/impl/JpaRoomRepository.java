@@ -1,6 +1,7 @@
 package com.meetupoptimizer.persistence.impl;
 
 import com.meetupoptimizer.domain.model.Room;
+import com.meetupoptimizer.exception.RoomNotFoundException;
 import com.meetupoptimizer.persistence.entity.RoomEntity;
 import com.meetupoptimizer.persistence.jpa.SpringRoomRepo;
 import com.meetupoptimizer.persistence.mapper.RoomMapper;
@@ -24,8 +25,7 @@ public class JpaRoomRepository implements RoomRepository {
     @Override
     @Transactional
     public Room save(Room room) {
-        RoomEntity entity = RoomMapper.toEntity(room);
-        RoomEntity saved  = jpa.save(entity);
+        RoomEntity saved = jpa.save(RoomMapper.toEntity(room));
         return RoomMapper.toDomain(saved);
     }
 
