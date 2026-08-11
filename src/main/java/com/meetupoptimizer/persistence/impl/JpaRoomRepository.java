@@ -25,8 +25,29 @@ public class JpaRoomRepository implements RoomRepository {
     @Override
     @Transactional
     public Room save(Room room) {
-        RoomEntity saved = jpa.save(RoomMapper.toEntity(room));
-        return RoomMapper.toDomain(saved);
+        RoomEntity entity;
+        if (room.getId() != null) {
+            // Load the existing entity so JPA orphan-removal does not delete participants
+            entity = jpa.findById(room.getId()).orElse(new RoomEntity());
+        } else {
+            entity = new RoomEntity();
+        }
+        entity.setRoomCode(room.getRoomCode());
+        entity.setName(room.getName());
+        entity.setDescription(room.getDescription());
+        entity.setStatus(room.getStatus().name());
+        entity.setExpiryTime(room.getExpiryTime());
+        entity.setOrganizerToken(room.getOrganizerToken());
+        entity.setCustomActivityOptions(room.getCustomActivityOptions());
+        entity.setCreatedAt(room.getCreatedAt());
+        entity.setUpdatedAt(room.getUpdatedAt());
+        if (room.getPossibleDays() != null)
+            entity.setPossibleDays(String.join(",", room.getPossibleDays()));
+        if (room.getAllowedActivityTypes() != null)
+            entity.setActivityTypes(room.getAllowedActivityTypes().stream()
+                    .map(at -> at.name())
+                    .reduce("", (a, b) -> a.isEmpty() ? b : a + "," + b));
+        return RoomMapper.toDomain(jpa.save(entity));
     }
 
     @Override

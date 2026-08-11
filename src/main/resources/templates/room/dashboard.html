@@ -56,13 +56,15 @@
   </div>
 
   <div class="row g-4">
-    <!-- Left: tabbed Recommendations + Analytics -->
+    <!-- Left: tabbed Recommendations + Analytics + Vote -->
     <div class="col-lg-8">
 
       <!-- Tabs -->
       <ul class="nav nav-tabs mb-3" id="dashboardTabs" role="tablist">
         <li class="nav-item" role="presentation">
-          <button class="nav-link active fw-semibold" id="tab-recs-btn"
+          <button class="nav-link fw-semibold"
+                  th:classappend="${!room.voting} ? ' active' : ''"
+                  id="tab-recs-btn"
                   data-bs-toggle="tab" data-bs-target="#tab-recs" type="button" role="tab">
             <i class="bi bi-stars me-1 text-warning"></i>Recommendations
           </button>
@@ -73,11 +75,19 @@
             <i class="bi bi-bar-chart me-1 text-primary"></i>Analytics
           </button>
         </li>
+        <li class="nav-item" role="presentation" th:if="${room.voting}">
+          <button class="nav-link fw-semibold active" id="tab-vote-btn"
+                  data-bs-toggle="tab" data-bs-target="#tab-vote" type="button" role="tab">
+            <i class="bi bi-ballot me-1 text-warning"></i>Vote
+          </button>
+        </li>
       </ul>
 
       <div class="tab-content">
         <!-- Recommendations tab -->
-        <div class="tab-pane fade show active" id="tab-recs" role="tabpanel">
+        <div class="tab-pane fade"
+             th:classappend="${!room.voting} ? ' show active' : ''"
+             id="tab-recs" role="tabpanel">
           <div id="recommendations-panel"
                th:attr="hx-get=@{'/rooms/' + ${room.roomCode} + '/fragments/recommendations'}"
                hx-trigger="load, every 5s"
@@ -99,6 +109,20 @@
             <div class="card border-0 shadow-sm">
               <div class="card-body text-center py-4 text-muted">
                 <div class="spinner-border spinner-border-sm me-2"></div>Loading analytics…
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Vote tab (only when voting) -->
+        <div class="tab-pane fade show active" id="tab-vote" role="tabpanel" th:if="${room.voting}">
+          <div id="vote-panel"
+               th:attr="hx-get=@{'/rooms/' + ${room.roomCode} + '/fragments/voting'}"
+               hx-trigger="load, every 5s"
+               hx-swap="innerHTML">
+            <div class="card border-0 shadow-sm">
+              <div class="card-body text-center py-5 text-muted">
+                <div class="spinner-border spinner-border-sm me-2"></div>Loading votes…
               </div>
             </div>
           </div>
@@ -163,17 +187,7 @@
         </div>
       </div>
 
-      <!-- Vote link -->
-      <div th:if="${room.voting}" class="card border-0 shadow-sm border-success mb-3">
-        <div class="card-body p-3 text-center">
-          <p class="fw-semibold mb-2"><i class="bi bi-ballot text-success me-1"></i>Voting is open!</p>
-          <a th:href="@{'/rooms/' + ${room.roomCode} + '/vote'}" class="btn btn-success w-100">
-            <i class="bi bi-hand-thumbs-up me-2"></i>Vote Now
-          </a>
-        </div>
-      </div>
-
-      <!-- Participant actions (edit / leave) — shown only when participant has a token -->
+      <!-- Participant actions (edit / leave) — shown only when collecting -->
       <div th:if="${hasParticipantToken and room.collecting}" class="card border-0 shadow-sm mb-3">
         <div class="card-body p-3">
           <p class="fw-semibold mb-2"><i class="bi bi-person-gear me-1"></i>Your Participation</p>
@@ -231,10 +245,116 @@
   </div>
 </div>
 
+<!-- Vote Modal (only rendered when voting is open) -->
+<div th:if="${room.voting}"
+     class="modal fade" id="voteModal" tabindex="-1" aria-hidden="true"
+     x-data="votingModalApp()"
+     x-init="init()">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title fw-bold">
+          <i class="bi bi-ballot me-2 text-warning"></i>
+          <span x-text="hasVoted ? 'Edit Your Vote' : 'Cast Your Vote'">Cast Your Vote</span>
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p class="text-muted small mb-3">Select and rank up to 5 options. #1 choice gets the most points (Borda count).</p>
+
+        <!-- No participant warning -->
+        <div x-show="!hasParticipant" class="alert alert-warning">
+          <i class="bi bi-person-exclamation me-2"></i>
+          You need to <a th:href="@{'/rooms/' + ${room.roomCode} + '/join'}" class="alert-link">join the room</a> to vote.
+        </div>
+
+        <!-- No recommendations -->
+        <div x-show="hasParticipant && recommendations.length === 0" class="alert alert-info">
+          <i class="bi bi-hourglass-split me-2"></i>No recommendations available yet.
+        </div>
+
+        <!-- Recommendation cards -->
+        <template x-for="(rec, idx) in recommendations" :key="rec.id">
+          <div class="card mb-3 border-0 shadow-sm"
+               :class="isSelected(rec.id) ? 'border border-2 border-primary' : ''">
+            <div class="card-body p-3">
+              <div class="d-flex justify-content-between align-items-start">
+                <div class="flex-grow-1">
+                  <div class="d-flex align-items-center gap-2 mb-1">
+                    <span class="badge bg-secondary rounded-pill small" x-text="'#' + (idx + 1)"></span>
+                    <strong x-text="rec.placeName || rec.areaName || 'Location TBD'"></strong>
+                  </div>
+                  <div class="d-flex flex-wrap gap-3 text-muted small mb-1">
+                    <span><i class="bi bi-calendar3 me-1"></i><span x-text="capitalize(rec.dayOfWeek)"></span></span>
+                    <span><i class="bi bi-clock me-1"></i><span x-text="formatTime(rec.meetingTime)"></span></span>
+                    <span><i class="bi bi-tag me-1"></i><span x-text="capitalize(rec.activityType)"></span></span>
+                    <span><i class="bi bi-people me-1"></i><span x-text="rec.attendance"></span> attending</span>
+                  </div>
+                  <small class="text-muted fst-italic" x-text="rec.reason"></small>
+                  <!-- Tally bar -->
+                  <div class="mt-2" x-show="tallyMax > 0">
+                    <div class="d-flex align-items-center gap-2">
+                      <div class="progress flex-grow-1" style="height:5px">
+                        <div class="progress-bar bg-warning"
+                             :style="`width:${(tallies[rec.id] || 0) / tallyMax * 100}%`"></div>
+                      </div>
+                      <small class="text-muted" x-text="(tallies[rec.id] || 0) + ' pts'"></small>
+                    </div>
+                  </div>
+                </div>
+                <div class="ms-3 text-center">
+                  <button class="btn rounded-circle"
+                          :class="isSelected(rec.id) ? 'btn-primary' : 'btn-outline-secondary'"
+                          x-on:click="toggleVote(rec.id)"
+                          :disabled="!hasParticipant">
+                    <i class="bi" :class="isSelected(rec.id) ? 'bi-hand-thumbs-up-fill' : 'bi-hand-thumbs-up'"></i>
+                  </button>
+                  <div class="mt-1" x-show="isSelected(rec.id)">
+                    <span class="badge bg-primary rounded-pill" x-text="'#' + getRank(rec.id)"></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </template>
+
+        <div x-show="errorMsg" class="alert alert-danger mt-2" x-text="errorMsg"></div>
+        <div x-show="successMsg" class="alert alert-success mt-2" x-text="successMsg"></div>
+      </div>
+      <div class="modal-footer border-0 pt-0">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-primary"
+                x-on:click="submitVotes()"
+                :disabled="selectedIds.length === 0 || saving || !hasParticipant">
+          <span x-show="!saving">
+            <i class="bi bi-send me-1"></i>Submit Vote
+            (<span x-text="selectedIds.length"></span> selected)
+          </span>
+          <span x-show="saving">
+            <span class="spinner-border spinner-border-sm me-1"></span>Saving…
+          </span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://unpkg.com/htmx.org@2.0.2"></script>
 <script defer src="https://unpkg.com/alpinejs@3.14.1/dist/cdn.min.js"></script>
 <script th:src="@{/js/app.js}"></script>
+
+<!-- Voting data for the modal (only rendered when voting) -->
+<script th:if="${room.voting}" th:inline="javascript">
+  window._VOTE_ROOM          = /*[[${room.roomCode}]]*/ '';
+  window._VOTE_RECS          = /*[[${voteRecs}]]*/ [];
+  window._VOTE_TALLIES       = /*[[${voteTallies}]]*/ {};
+  window._TALLY_MAX          = /*[[${tallyMax}]]*/ 1;
+  window._HAS_PARTICIPANT    = /*[[${currentParticipant != null}]]*/ false;
+  window._EXISTING_VOTE_IDS  = /*[[${existingVoteIds}]]*/ [];
+  window._HAS_VOTED          = /*[[${hasVoted}]]*/ false;
+</script>
+
 <script>
 // Chart instances — destroyed and recreated on each analytics refresh
 window._smCharts = window._smCharts || {};
@@ -261,6 +381,83 @@ function copyText(text) {
     icon.className = 'bi bi-check text-success';
     setTimeout(() => icon.className = orig, 2000);
   });
+}
+
+function votingModalApp() {
+  return {
+    recommendations: window._VOTE_RECS  || [],
+    tallies:         window._VOTE_TALLIES || {},
+    tallyMax:        window._TALLY_MAX   || 1,
+    selectedIds:     [...(window._EXISTING_VOTE_IDS || [])],
+    hasParticipant:  window._HAS_PARTICIPANT || false,
+    hasVoted:        window._HAS_VOTED || false,
+    saving:          false,
+    errorMsg:        '',
+    successMsg:      '',
+
+    init() {
+      const vals = Object.values(this.tallies).filter(v => typeof v === 'number');
+      this.tallyMax = vals.length > 0 ? Math.max(...vals) : 1;
+    },
+
+    isSelected(id) { return this.selectedIds.includes(id); },
+    getRank(id)    { return this.selectedIds.indexOf(id) + 1; },
+
+    toggleVote(id) {
+      const i = this.selectedIds.indexOf(id);
+      if (i >= 0) {
+        this.selectedIds.splice(i, 1);
+      } else {
+        if (this.selectedIds.length >= 5) {
+          this.errorMsg = 'You can select at most 5 options.';
+          return;
+        }
+        this.selectedIds.push(id);
+        this.errorMsg = '';
+      }
+    },
+
+    async submitVotes() {
+      if (!this.hasParticipant) { this.errorMsg = 'You must join the room to vote.'; return; }
+      if (this.selectedIds.length === 0) { this.errorMsg = 'Select at least one option.'; return; }
+      this.saving = true; this.errorMsg = ''; this.successMsg = '';
+      try {
+        const res = await fetch(`/rooms/${window._VOTE_ROOM}/vote`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ rankedRecommendationIds: this.selectedIds })
+        });
+        if (!res.ok) {
+          const text = await res.text();
+          throw new Error(text || 'Server error');
+        }
+        this.successMsg = 'Vote submitted! Updating…';
+        setTimeout(() => window.location.reload(), 1200);
+      } catch(e) {
+        this.errorMsg = e.message === 'No participant token'
+          ? 'You need to join the room to vote.'
+          : 'Could not submit vote. Please try again.';
+      }
+      this.saving = false;
+    },
+
+    capitalize(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : ''; },
+
+    formatTime(t) {
+      if (!t) return '';
+      if (Array.isArray(t)) {
+        const h = t[0]; const m = t[1] || 0;
+        const ampm = h >= 12 ? 'PM' : 'AM';
+        const h12  = h > 12 ? h - 12 : (h === 0 ? 12 : h);
+        return `${h12}:${String(m).padStart(2,'0')} ${ampm}`;
+      }
+      const parts = String(t).split(':');
+      const h = parseInt(parts[0]); const m = parts[1] || '00';
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      const h12  = h > 12 ? h - 12 : (h === 0 ? 12 : h);
+      return `${h12}:${m} ${ampm}`;
+    }
+  };
 }
 </script>
 </body>

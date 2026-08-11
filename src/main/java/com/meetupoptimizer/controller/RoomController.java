@@ -1,13 +1,16 @@
 package com.meetupoptimizer.controller;
 
 import com.meetupoptimizer.domain.model.Participant;
+import com.meetupoptimizer.domain.model.Recommendation;
 import com.meetupoptimizer.domain.model.Room;
+import com.meetupoptimizer.domain.model.Vote;
 import com.meetupoptimizer.dto.AnalyticsDto;
 import com.meetupoptimizer.dto.CreateRoomRequest;
 import com.meetupoptimizer.service.AnalyticsService;
 import com.meetupoptimizer.service.ParticipantService;
 import com.meetupoptimizer.service.RecommendationService;
 import com.meetupoptimizer.service.RoomService;
+import com.meetupoptimizer.service.VotingService;
 import com.meetupoptimizer.util.CookieUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -18,7 +21,10 @@ import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Controller
@@ -31,15 +37,18 @@ public class RoomController {
     private final ParticipantService     participantService;
     private final RecommendationService  recommendationService;
     private final AnalyticsService       analyticsService;
+    private final VotingService          votingService;
 
     public RoomController(RoomService roomService,
                           ParticipantService participantService,
                           RecommendationService recommendationService,
-                          AnalyticsService analyticsService) {
+                          AnalyticsService analyticsService,
+                          VotingService votingService) {
         this.roomService           = roomService;
         this.participantService    = participantService;
         this.recommendationService = recommendationService;
         this.analyticsService      = analyticsService;
+        this.votingService         = votingService;
     }
 
     @GetMapping("/")
@@ -97,6 +106,33 @@ public class RoomController {
         model.addAttribute("analytics", analytics);
         model.addAttribute("isOrganizer", orgToken.map(room::isOrganizer).orElse(false));
         model.addAttribute("hasParticipantToken", partToken.isPresent());
+
+        // Voting context — needed for the Vote tab and modal
+        Participant currentParticipant = null;
+        List<Vote> existingVotes = List.of();
+        if (partToken.isPresent()) {
+            try {
+                currentParticipant = participantService.getByEditToken(partToken.get());
+                if (room.isVoting()) {
+                    existingVotes = votingService.getVotesByParticipant(currentParticipant.getId());
+                }
+            } catch (Exception ignored) {}
+        }
+        List<Recommendation> voteRecs    = room.isVoting() ? votingService.getRankedRecommendations(roomCode) : List.of();
+        Map<Long, Integer>   voteTallies = room.isVoting() ? votingService.getVoteTallies(room.getId())        : Map.of();
+        int tallyMax = voteTallies.isEmpty() ? 1 : Collections.max(voteTallies.values());
+        List<Long> existingVoteIds = existingVotes.stream()
+                .sorted(Comparator.comparingInt(Vote::getRank))
+                .map(Vote::getRecommendationId)
+                .toList();
+
+        model.addAttribute("voteRecs", voteRecs);
+        model.addAttribute("voteTallies", voteTallies);
+        model.addAttribute("tallyMax", tallyMax);
+        model.addAttribute("currentParticipant", currentParticipant);
+        model.addAttribute("existingVoteIds", existingVoteIds);
+        model.addAttribute("hasVoted", !existingVotes.isEmpty());
+
         return "room/dashboard";
     }
 
